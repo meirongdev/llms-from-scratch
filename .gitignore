@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
+
+# AI 工具生成物（Qwen Code worktree 等）
+.qwen/
+
+# 数据集与模型权重：体积大、随时可重新下载
+/data/*
+!/data/.gitkeep
+/models/*
+!/models/.gitkeep
+gpt2/
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.zip
+**/sms_spam_collection/
+/ch06/**/*.csv
