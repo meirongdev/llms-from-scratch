@@ -38,6 +38,8 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 
 可以先不管的：BPE 的细节、`stride` 与 `drop_last` 的取舍、ch02 的 6.4（梯度）和 6.8。
 
+也**不需要**先弄懂 one-hot：ch03 的代码和数学都不涉及它。notebook 步骤 3 的 3.5 里说 softmax「接近 one-hot」，只是形容权重的形状（最大的接近 1、其余接近 0），那里有一段说明和延伸阅读。ch02 步骤 6.3 里的 one-hot（用来编码 token ID，「one-hot 乘矩阵 = 取一行」）是另一个用法，不用把两者联系起来。
+
 ### ch03 的真正门槛：张量运算和 `nn.Module`
 
 比起 ch02 的数据管线，ch03 更吃 PyTorch 和线性代数。官方 notebook 里 `nn.Module` 子类到 3.4.2 才首次出现，3.3 和 3.4.1 主要是张量运算，是比较友好的入口。
@@ -46,6 +48,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 | --- | --- | --- | --- |
 | 3.3 简化自注意力 | 点积、注意力分数、softmax 归一化 | 向量点积与相似度 | 3Blue1Brown [神经网络系列](https://www.3blue1brown.com/topics/neural-networks)；先回看 ch02 notebook 6.7 里那个三行的最简自注意力 |
 | 3.3.2、3.4.1 | 矩阵乘法、转置、`(batch, tokens, dim)` 的形状变化 | 张量运算 | [Appendix A](../appendix-A/README.md) 的 A.2 |
+| 3.4.1 为什么除以 `√d_k`（notebook 步骤 3 的 3.5） | softmax 饱和：权重接近 one-hot（最大的接近 1、其余接近 0），梯度趋近 0 | one-hot（只有一个 1 的向量）；softmax 的行为 | one-hot：[《动手学深度学习》§3.4](https://zh.d2l.ai/chapter_linear-networks/softmax-regression.html) 的「独热编码」；`√d_k` 的推导：[§10.3.3 缩放点积注意力](https://zh.d2l.ai/chapter_attention-mechanisms/attention-scoring-functions.html)、[原论文](https://arxiv.org/abs/1706.03762) §3.2.1 |
 | 3.4.2 起 | 用 `nn.Module`、`nn.Linear` 写网络层 | 自己写网络层 | Appendix A 的 A.5 |
 | 3.5 因果注意力 | 为什么掩码、为什么不能看后面 | 语言模型的训练目标 | ch02 步骤 5 的「最小核心」和「零基础版」 |
 | 3.6 多头注意力 | 张量的 reshape 与转置 | 张量运算 | Appendix A 的 A.2 |
@@ -57,6 +60,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 3. **配套材料**：
    - Jay Alammar 的 [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/)：用图解讲 Q/K/V 和多头注意力，适合读完书里的代码后建立直觉。
    - Andrej Karpathy 的 [Zero to Hero](https://karpathy.ai/zero-to-hero.html) 里《Let's build GPT》的后半段：从零写单头、多头自注意力和因果掩码，和本章内容对应。
+   - 3Blue1Brown 的 [Attention in transformers, step-by-step](https://www.3blue1brown.com/lessons/attention)：用动画讲 Q / K / V、softmax、掩码和多头，是上面几条的可视化版。
 4. **读 3.5 之前**：再看一遍 ch02 步骤 5 的「最小核心」，确保能说清「一个窗口里的 `L` 个预测任务各自能看到什么」。
 
 ### 必须回头的节点
@@ -103,7 +107,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 - Q / K / V 是同一个输入乘三个不同的权重矩阵 `W_query`、`W_key`、`W_value`（形状 `(d_in, d_out)`），把「提问」「被匹配」「提供内容」三个角色拆开，各自可训练。类比一次软的查字典：Q 是要查什么，K 是词条的标签，V 是词条的内容。
 - 缩放点积注意力：`softmax(Q @ K.T / √d_k) @ V`。形状：`(6,3)` → Q、K、V `(6,2)` → `(6,6)` → `(6,6)` → `(6,2)`。分数用 Q、K 算，加权求和的对象是 V：K 决定从谁那里取，V 决定取走什么。
 - 上下文向量的维度由 `d_out` 决定，不再自动等于输入维度（GPT 里 `d_out == d_in`，所以又一样）。
-- 为什么除以 `√d_k`：q、k 的分量独立、方差为 1 时，`q · k` 的标准差是 `√d`。不缩放，`d` 越大 softmax 越饱和（接近 one-hot），梯度趋近 0，Q 和 K 学不动；除以 `√d` 后标准差回到 1，和 `d` 无关。这回收了步骤 1 的伏笔。
+- 为什么除以 `√d_k`：q、k 的分量独立、方差为 1 时，`q · k` 的标准差是 `√d`。不缩放，`d` 越大 softmax 越饱和（接近 one-hot，即最大权重接近 1、其余接近 0），梯度趋近 0，Q 和 K 学不动；除以 `√d` 后标准差回到 1，和 `d` 无关。这回收了步骤 1 的伏笔。
 - 分数矩阵不再对称（`q_i · k_j ≠ q_j · k_i`），模型才能学到有方向的关系。这回收了步骤 2 的伏笔。
 - 随机初始化的 Q / K / V 没有语义：分数排序和步骤 1 完全一样，注意力模式由随机种子决定。Q / K / V 给的是可学习的自由度，要靠训练才有意义。
 
