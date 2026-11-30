@@ -1,0 +1,54 @@
+[project]
+name = "llm-lab"
+version = "0.1.0"
+description = "学习《Build a Large Language Model (From Scratch)》的实验环境（最新技术栈，书的代码只作参考）"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "torch>=2.15.0",
+    "tiktoken>=0.14.0",          # ch02-ch07: GPT-2 BPE tokenizer
+    "numpy>=2.5",
+    "pandas>=3.1",               # ch06
+    "matplotlib>=3.11",          # 画 loss 曲线等
+    "tqdm>=4.70",
+    "psutil>=7.2",               # ch07: 检查 Ollama 进程
+    "safetensors>=0.8.0",        # ch05-ch07: 读 GPT-2 权重（取代书里基于 TensorFlow 的 gpt_download.py）
+    "huggingface-hub>=2.5.0",    # 从 HF Hub 下载 openai-community/gpt2* 权重
+    "jupyterlab>=4.6",
+    "ipywidgets>=8.1.9",         # notebook 里的 tqdm 进度条
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+# 对照用的成熟实现：HF transformers 的 GPT2LMHeadModel 等（书的 bonus 材料也会用到）
+ref = [
+    "transformers>=5.24",
+    "tokenizers>=0.23",
+    "scikit-learn>=1.7",
+]
+
+[tool.uv]
+required-version = ">=0.13.10"
+default-groups = ["dev", "ref"]
+# 只为 Apple Silicon 和 Linux（云 GPU）解析：PyTorch 早已不再发布 Intel Mac 的 wheel
+environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux'",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py315"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "UP", "B"]
