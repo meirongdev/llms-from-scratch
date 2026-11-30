@@ -1,0 +1,185 @@
+# Ch03 · 编码注意力机制（Coding Attention Mechanisms）
+
+## 参考
+
+- [ch03.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/ch03.ipynb)
+- [multihead-attention.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/multihead-attention.ipynb)
+- [exercise-solutions.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/exercise-solutions.ipynb)
+- 书的参考实现：[llms_from_scratch/ch03.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/pkg/llms_from_scratch/ch03.py)
+- 本章全部材料（含 bonus）：[ch03](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch03)
+- 现代实现对照：`torch.nn.functional.scaled_dot_product_attention(q, k, v, is_causal=True)`（融合 kernel，生产代码都用它）；`nn.MultiheadAttention`。书的 bonus：[ch03/02_bonus_efficient-multihead-attention](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch03/02_bonus_efficient-multihead-attention)。
+
+## 本章内容
+
+简化版自注意力 → 带可训练权重的自注意力（Q/K/V）→ 因果掩码 + dropout → `MultiHeadAttention`。
+
+## 前置知识与学习材料
+
+### 和 ch02 的关系
+
+ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3 张量开始（`Your journey starts with one step`，6 个词、每个词 3 维向量），不用 tiktoken、`DataLoader`，也不用 embedding 层。所以 ch02 里 BPE、滑动窗口没吃透，不会卡住 ch03 的代码。
+
+各章对 ch02 的实际依赖（扫描官方 notebook 得到的）：
+
+| 章 | tiktoken | `create_dataloader_v1` | token / 位置 embedding | 需要回头看 ch02 的哪里 |
+| --- | --- | --- | --- | --- |
+| ch03 | 否 | 否 | 否 | 无代码依赖；概念上需要步骤 5 的一句话（见下） |
+| ch04 | 是 | 否 | 是（`GPTModel` 里的 `tok_emb`、`pos_emb`） | 步骤 6 |
+| ch05 | 是 | 是 | 是 | 步骤 5、6 |
+
+### 带进 ch03 的最低限度（能回答就够）
+
+1. 进入 Transformer 的是形状 `(batch, seq, dim)` 的向量，每个 token 一个 `dim` 维向量。
+2. 位置 embedding 是加到 token embedding 上的。
+3. **`y` 比 `x` 错开一位（`y[j]` 是 `x[j]` 的下一个 token），一个窗口是 `L` 个预测任务，每个任务只能看前面的 token。** 3.5 的因果掩码，就是在保证这一点。
+4. 整条流水线：文本 → token → ID → 向量。
+
+哪条答不上来，回看 [ch02 的前置知识](../ch02/README.md)（「最小核心」两个例子）和 notebook 里的「补充 · 零基础版」。
+
+可以先不管的：BPE 的细节、`stride` 与 `drop_last` 的取舍、ch02 的 6.4（梯度）和 6.8。
+
+### ch03 的真正门槛：张量运算和 `nn.Module`
+
+比起 ch02 的数据管线，ch03 更吃 PyTorch 和线性代数。官方 notebook 里 `nn.Module` 子类到 3.4.2 才首次出现，3.3 和 3.4.1 主要是张量运算，是比较友好的入口。
+
+| 小节 | 难点 | 缺的基础 | 补法 |
+| --- | --- | --- | --- |
+| 3.3 简化自注意力 | 点积、注意力分数、softmax 归一化 | 向量点积与相似度 | 3Blue1Brown [神经网络系列](https://www.3blue1brown.com/topics/neural-networks)；先回看 ch02 notebook 6.7 里那个三行的最简自注意力 |
+| 3.3.2、3.4.1 | 矩阵乘法、转置、`(batch, tokens, dim)` 的形状变化 | 张量运算 | [Appendix A](../appendix-A/README.md) 的 A.2 |
+| 3.4.2 起 | 用 `nn.Module`、`nn.Linear` 写网络层 | 自己写网络层 | Appendix A 的 A.5 |
+| 3.5 因果注意力 | 为什么掩码、为什么不能看后面 | 语言模型的训练目标 | ch02 步骤 5 的「最小核心」和「零基础版」 |
+| 3.6 多头注意力 | 张量的 reshape 与转置 | 张量运算 | Appendix A 的 A.2 |
+
+### 推荐的学习路径
+
+1. **读 3.3 之前**：回看 ch02 notebook 的 6.7，那里有一个没有可训练权重的最简自注意力（`softmax(x·xᵀ/√d)·x`），3.3 就是它的展开版。
+2. **读 3.4.2 之前**：把 Appendix A 的 A.2、A.5 读完。
+3. **配套材料**：
+   - Jay Alammar 的 [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/)：用图解讲 Q/K/V 和多头注意力，适合读完书里的代码后建立直觉。
+   - Andrej Karpathy 的 [Zero to Hero](https://karpathy.ai/zero-to-hero.html) 里《Let's build GPT》的后半段：从零写单头、多头自注意力和因果掩码，和本章内容对应。
+4. **读 3.5 之前**：再看一遍 ch02 步骤 5 的「最小核心」，确保能说清「一个窗口里的 `L` 个预测任务各自能看到什么」。
+
+### 必须回头的节点
+
+- **做 ch04 之前**：回看 ch02 步骤 6。`GPTModel` 一上来就是 token embedding 加位置 embedding。
+- **做 ch05 之前**：回看 ch02 步骤 5。训练用的就是 `create_dataloader_v1` 和 `(x, y)` 的损失。
+- **学完本章之后**：再回头读 ch02 的步骤 5–6 和 6.7，会比现在清晰很多。
+
+## 进度
+
+实验都在 [ch03.ipynb](ch03.ipynb) 里，按步骤推进，每步开头写了「这一步你能学到什么」。
+
+- [x] 步骤 1 · 简化自注意力：一个 query 的上下文向量（3.1–3.3.1）
+- [x] 步骤 2 · 一次算出所有词的上下文向量（3.3.2）
+- [x] 步骤 3 · 带可训练权重的自注意力：Q / K / V（3.4.1）
+- [x] 步骤 4 · 封装成 `SelfAttention` 类（3.4.2）
+- [x] 步骤 5 · 因果掩码与 dropout（3.5）
+- [x] 步骤 6 · 多头注意力（3.6）
+- [x] 沉淀：`src/llm_lab/ch03.py`（`SelfAttention`、`CausalAttention`、`MultiHeadAttentionWrapper`、`MultiHeadAttention`）+ 对照测试 `tests/test_ch03.py`
+
+## 笔记
+
+**步骤 1 · 简化自注意力**
+
+- 注意力三步：点积得到**注意力分数** → softmax 得到**注意力权重**（和为 1）→ 加权求和得到**上下文向量**。
+- 点积度量相似度，同时受方向和长度影响，所以 query 自己的分数不一定最大。
+- softmax 恒为正、和为 1；朴素版的 `exp` 会溢出（`exp(1000)` 变 `inf`，结果 `nan`），实际代码用 `torch.softmax`。
+- 上下文向量的形状和输入向量一样，是所有输入的加权平均；加权求和就是矩阵乘法 `weights @ inputs`。
+- 分数整体放大，softmax 更尖（×0.1 时几乎均匀，×100 时 `journey` 占 0.877），这是步骤 3 里要除以 `√d` 的原因。
+- 这一步没有可训练参数，只能度量输入向量本身的相似度；步骤 3 的 Q / K / V 才让模型能学习「该关注什么」。
+
+**步骤 2 · 一次算出所有词的上下文向量**
+
+- 从一个 query 推广到所有词，三步变成三次矩阵操作：`inputs @ inputs.T` → `softmax(dim=-1)` → `attn_weights @ inputs`。形状：`(6,3)` → `(6,6)` → `(6,6)` → `(6,3)`。
+- 矩阵乘法的形状规则：左边的列数 = 右边的行数；结果取左边的行数和右边的列数。分数矩阵的第 `i` 行，是以第 `i` 个词为 query 的结果。
+- `softmax` 的 `dim` 决定对谁归一化：`dim=-1` 是对每一行归一化。写成 `dim=0` 不会报错、形状也不变，只是结果错了（每行的和不再是 1）。
+- 没有可训练权重时，分数矩阵是**对称**的（点积 `a·b = b·a`），加 Q / K 后就不再对称。
+- 对角线（词和自己的点积）是向量长度的平方；词和自己的分数不一定是这一行最大的（`starts` 这行，自己 1.4570 < 和 `journey` 的 1.4754）。
+- 没有可训练权重的注意力只反映输入向量本身的长度和方向：除了 `Your`，其余 5 个词最关注的都是 `journey` 或 `starts`（这两个向量最长）。这是引入 Q / K / V 的动机。
+- 分数矩阵是 `n × n`：词数翻倍，元素个数变成 4 倍（1024 个词 = 1,048,576 个数），这是注意力成本随长度平方增长的来源。
+
+**步骤 3 · 带可训练权重的自注意力：Q / K / V**
+
+- Q / K / V 是同一个输入乘三个不同的权重矩阵 `W_query`、`W_key`、`W_value`（形状 `(d_in, d_out)`），把「提问」「被匹配」「提供内容」三个角色拆开，各自可训练。类比一次软的查字典：Q 是要查什么，K 是词条的标签，V 是词条的内容。
+- 缩放点积注意力：`softmax(Q @ K.T / √d_k) @ V`。形状：`(6,3)` → Q、K、V `(6,2)` → `(6,6)` → `(6,6)` → `(6,2)`。分数用 Q、K 算，加权求和的对象是 V：K 决定从谁那里取，V 决定取走什么。
+- 上下文向量的维度由 `d_out` 决定，不再自动等于输入维度（GPT 里 `d_out == d_in`，所以又一样）。
+- 为什么除以 `√d_k`：q、k 的分量独立、方差为 1 时，`q · k` 的标准差是 `√d`。不缩放，`d` 越大 softmax 越饱和（接近 one-hot），梯度趋近 0，Q 和 K 学不动；除以 `√d` 后标准差回到 1，和 `d` 无关。这回收了步骤 1 的伏笔。
+- 分数矩阵不再对称（`q_i · k_j ≠ q_j · k_i`），模型才能学到有方向的关系。这回收了步骤 2 的伏笔。
+- 随机初始化的 Q / K / V 没有语义：分数排序和步骤 1 完全一样，注意力模式由随机种子决定。Q / K / V 给的是可学习的自由度，要靠训练才有意义。
+
+**步骤 4 · 封装成 `SelfAttention` 类**
+
+- `nn.Module` = `__init__` 里登记参数 + `forward` 里写计算，`super().__init__()` 要先调用。调用实例（`sa(x)`）就是调用 `forward`，会经过 `__call__`。
+- `nn.Parameter` 把张量登记成可训练参数：`.parameters()` 能找到、`requires_grad=True`、随 `state_dict()` 保存、随 `.to(device)` 移动。忘了包，参数个数是 0，不报错，权重悄悄不被训练。
+- v1 用 `nn.Parameter(torch.rand(d_in, d_out))`，v2 用 `nn.Linear(d_in, d_out, bias=False)`：权重存成 `(d_out, d_in)`，算 `x @ W.T`。默认初始化 `U(-1/√d_in, 1/√d_in)`，比 `torch.rand` 的 `U(0, 1)` 小得多、以 0 为中心，所以未训练时分数很小，softmax 几乎均匀，各词的上下文向量几乎一样。
+- v1 和 v2 计算相同，只差初始化和权重布局：把 v2 的权重转置后抄进 v1（`torch.no_grad()` + `copy_`），输出完全一致（书的练习 3.1）。原地修改需要梯度的叶子参数，必须在 `no_grad` 下。
+- 手写版与 `F.scaled_dot_product_attention` 一致；生产代码用内置的（融合 kernel，不必完整存下 `(n, n)` 的分数矩阵）。
+- 可训练：梯度能传回 `W_query`、`W_key`、`W_value`。玩具训练里只监督 `(one, step)` 一格，结果所有词都去看 `step`：W 是所有词共享的，改的是共享权重，不是一格一格改。真实训练的损失定义在所有位置上。
+- 局限：`.T` 只适合 2 维，3 维输入会把所有维度反转；处理 batch 要用 `transpose(-2, -1)`。步骤 5 处理。
+
+**步骤 5 · 因果掩码与 dropout**
+
+- 为什么要掩码：没有掩码时，位置 `i` 能看到后面的词，训练时等于偷看答案，推理时又没有后面的词，训练和使用对不上。要的性质是**改后面的词，前面位置的输出不变**（因果性）。
+- 掩码的两种做法数值相同：A 先 softmax、乘下三角（`torch.tril`）、再除以行和；B 在 softmax 之前把上三角的分数填成 `-inf`（`torch.triu(..., diagonal=1)` + `masked_fill`），`exp(-inf) = 0`，每行的和天然是 1。B 更直接，书采用。A 里 softmax 分母含未来词不会泄露：归一化后等价于只在过去的词上做 softmax。
+- 两个坑：A 里 `sum(dim=-1, keepdim=True)` 忘了 `keepdim`，不报错，每行的和不再是 1（变成「每一列除以一个数」）；B 里 `diagonal=0` 会把对角线也遮住，第 1 行整行 `-inf`，softmax 得到 `nan`（`0/0`）。`diagonal=1` 保证每行至少有一个位置可看。
+- dropout：训练时随机置 0，留下的放大 `1/(1-p)`，让期望不变；放在 softmax 之后；`eval()` 时恒等。0 的位置丢不丢都是 0，不破坏因果性。模块默认在 train 模式，推理前忘了 `eval()`，输出每次都不同。
+- `CausalAttention`：`.T` 换成 `transpose(-2, -1)` 以支持 batch；掩码用 `register_buffer`（不是参数，不被训练，但随 `.to(device)` 移动、进 `state_dict()`）；序列更短时取 `mask[:n, :n]`。与 `F.scaled_dot_product_attention(..., is_causal=True)` 一致。SDPA 是函数、不知道 train / eval，用它的 `dropout_p` 要自己写 `self.p if self.training else 0.0`。
+- 因果性的两种验证：只改最后一个词，前 5 个位置输出变化量为 0；只输入前 4 个词，输出等于完整序列的前 4 个位置。一次前向能同时训练 `L` 个预测任务，靠的就是这个性质（ch02 的「一个窗口是 `L` 个预测任务」）。
+
+**步骤 6 · 多头注意力**
+
+- 多头 = 并行做 `num_heads` 遍注意力，每个头在 `head_dim = d_out / num_heads` 维里各算各的，输出拼起来。「不同的头关注不同的关系」是动机，不是保证；我们没有训练，没验证过。
+- 并排版：`nn.ModuleList` 放 `num_heads` 个 `CausalAttention`，`torch.cat` 拼接，直观但是 `for` 循环。只有放进 `ModuleList` 的模块才会被登记，普通 Python 列表不会（和忘了 `nn.Parameter` 同类）。
+- 拆头版：一组大权重 `(d_out, d_in)`，按行切块就是各头的权重（把并排版的权重沿行摞进去、`out_proj` 设成恒等，输出完全一致）。形状：`(b, n, d_out)` → `view` → `(b, n, h, head_dim)` → `transpose(1, 2)` → `(b, h, n, head_dim)` → 分数 `(b, h, n, n)` → `(b, h, n, head_dim)` → `transpose` + `view` → `(b, n, d_out)`。缩放用 `head_dim`，不是 `d_out`。
+- 拆头 = 把最后一维按连续的块切成 `num_heads` 份，头 `h` 拿通道 `[h·head_dim, (h+1)·head_dim)`。`transpose(1, 2)` 把头换到批量维，`@` 才会对每个头各算一遍。
+- `transpose` 不挪数据，之后张量不连续：`view` 报错，用 `.contiguous().view(...)` 或 `.reshape(...)`。**漏掉 `transpose` 直接 `view` 不报错但结果错**（词与头的数据被搅在一起），和 `dim`、`keepdim` 是同一类「形状对、结果错」的坑。
+- `out_proj`：拼接后再线性混合一次（`d_out → d_out`），拆头版比并排版多的参数就是它。书里说不是严格必需，但主流 LLM 实现里很常见。
+- 对照内置：`nn.MultiheadAttention`（要求输入维度 = `embed_dim`；Q / K / V 权重摞成 `in_proj_weight` `(3·embed_dim, embed_dim)`；bool `attn_mask` 的 `True` = 不许看；`need_weights` 默认 `True`，对照时关掉）；SDPA 吃 4 维 `(b, h, n, head_dim)` + `is_causal=True`。都与手写版一致。现代代码的常见写法：投影 → 拆头 → SDPA → 合并头 → `out_proj`。
+- GPT-2：small 是 768 维 12 头，XL 是 1600 维 25 头，`head_dim` 都是 64。ch04 的 Transformer block 直接用这个类。
+- 速度：CPU 上拆头版和并排版在同一量级，不能当作「快很多」的证据（测到过拆头版快 9% ~ 42%，也测到过慢 13%）。拆头版的价值在于一次批量矩阵乘法、能交给 SDPA 这样的融合 kernel、权重布局和 `nn.MultiheadAttention` 一致。
+
+**沉淀到 `src/llm_lab/ch03.py`**
+
+- 后面的章节直接 `from llm_lab.ch03 import MultiHeadAttention`（ch04 的 Transformer block 用它）。收了四个类：`SelfAttention`、`CausalAttention`、`MultiHeadAttentionWrapper`、`MultiHeadAttention`。notebook 里的 `SelfAttention_v1` 只用来演示 `nn.Parameter`，被 v2 取代，没有收；v2 改名为 `SelfAttention`。
+- 和 notebook、书里的写法有两处有意的不同：① `SelfAttention` 用 `transpose(-2, -1)` 代替 `.T`，所以 `(n, d_in)` 和 `(b, n, d_in)` 都能处理（步骤 4 的 4.7）；② `MultiHeadAttention` 用 `ValueError` 代替 `assert` 检查 `d_out` 能否被 `num_heads` 整除（`python -O` 会去掉 `assert`）。其余与 notebook 一致，包括参数登记顺序（先 query、key、value），这决定了同一个随机种子能不能复现书里的数字。
+- 对照测试 `tests/test_ch03.py`，三类：① 和 PyTorch 内置等价：`SelfAttention`（2 维和 batch）、`CausalAttention`（`is_causal=True`）、`MultiHeadAttention`（`nn.MultiheadAttention`，头数 1 / 2 / 4，带不带 qkv 偏置；以及 SDPA 的 4 维输入）；② 性质：因果性（改最后一个词，前面位置输出逐位不变）、短序列等于长序列的前缀、掩码是 buffer 不是参数、dropout 只在 train 模式生效、拆头版等于并排版、`d_out` 不能被 `num_heads` 整除时报错、GPT-2 small / XL 的参数量；③ 书里公布的数值（`SelfAttention` 种子 789、`MultiHeadAttentionWrapper` 种子 123）。
+- 用「变异」检验测试本身：故意把实现改错 10 种（不缩放、`diagonal=0`、`SelfAttention` 用 `.T`、合并头漏掉 `transpose`、缩放用 `d_out`、不加掩码、去掉 `out_proj`、`Wrapper` 用普通 list、掩码写成普通属性、Q / K 的初始化顺序对调），看测试能不能发现。第一轮漏了「`Wrapper` 用普通 list」：测试都在直接访问 `wrapper.heads`，没人检查参数有没有被登记，补了 `test_multi_head_attention_wrapper_registers_every_head` 之后 10 / 10 都能抓到。
+
+## 实验记录
+
+| 日期 | 实验 | 结论 |
+| --- | --- | --- |
+| 2026-11-28 | 步骤 1：以 `journey`（第 2 个词）为 query，6 个词的 3 维向量 | 注意力分数 `[0.9544, 1.4950, 1.4754, 0.8434, 0.7070, 1.0865]`；softmax 权重 `[0.1385, 0.2379, 0.2333, 0.1240, 0.1082, 0.1581]`；上下文向量 `[0.4419, 0.6515, 0.5683]`，均与官方 notebook 一致 |
+| 2026-11-28 | 步骤 1：朴素 softmax vs `torch.softmax` | 小数值上结果相同；输入 `[1000, 1001, 1002]` 时朴素版得到 `nan`，`torch.softmax` 得到 `[0.0900, 0.2447, 0.6652]` |
+| 2026-11-28 | 步骤 1：分数乘以 0.1 / 1 / 10 / 100 再做 softmax | 最大权重（`journey`）依次是 0.173 / 0.238 / 0.542 / 0.877，分数越大权重越集中 |
+| 2026-11-28 | 步骤 2：`inputs @ inputs.T` 与两层循环算 6×6 分数矩阵 | 结果一致；第 2 行等于步骤 1 的 `attn_scores_2`；矩阵对称；对角线（长度²）：`journey` 1.4950 最大，`with` 0.4937 最小 |
+| 2026-11-28 | 步骤 2：`softmax(dim=-1)` vs `dim=0` | `dim=-1`：每行和为 1；`dim=0`：每行的和是 0.92 / 1.30 / 1.28 / 0.80 / 0.75 / 0.95，每列的和才是 1，不报错但结果错 |
+| 2026-11-28 | 步骤 2：`attn_weights @ inputs` 得到 6×3 的上下文向量 | 与官方 notebook 一致；第 2 行 `[0.4419, 0.6515, 0.5683]` 等于步骤 1 的结果 |
+| 2026-11-28 | 步骤 2：每个词最关注谁 | `Your` 最关注自己（0.210）；其余 5 个词最关注 `journey`（4 个）或 `starts`（`one`，0.197 对 0.196）；query=`with` 时 `journey` 0.207、`starts` 0.205 |
+| 2026-11-28 | 步骤 2：分数矩阵的规模 | 6 / 256 / 1024 / 8192 个词：36 / 65,536 / 1,048,576 / 67,108,864 个数，随词数平方增长 |
+| 2026-11-29 | 步骤 3：`manual_seed(123)` 下 `journey` 的 q·k 分数、权重、上下文向量 | 分数 `[1.2705, 1.8524, 1.8111, 1.0795, 0.5577, 1.5440]`，排序与步骤 1 的 x·x 完全相同；除以 √2 后权重 `[0.1500, 0.2264, 0.2199, 0.1311, 0.0906, 0.1820]`（不缩放时最大 0.2507、最小 0.0687）；上下文向量 `[0.3061, 0.8210]`，均与官方 notebook 一致 |
+| 2026-11-29 | 步骤 3：随机 q、k 在 d = 4 / 64 / 1024 / 4096 下的点积标准差、最大权重、梯度 | `std(q·k)` = 1.98 / 8.01 / 31.90 / 64.18 ≈ √d；不缩放：最大权重 0.580 / 0.887 / 0.971 / 0.985，梯度 0.404 / 0.150 / 0.041 / 0.021；缩放后：最大权重 0.40–0.42，梯度 0.44–0.46，与 d 基本无关 |
+| 2026-11-29 | 步骤 3：所有词的 `Q @ K.T`（6×6）与上下文向量（6×2） | 不对称：`Your` 看 `journey` 1.3545，`journey` 看 `Your` 1.2705；第 2 行与单个 query 的结果一致；6×2 上下文向量与官方 `SelfAttention_v1` 的输出一致 |
+| 2026-11-29 | 步骤 3：随机种子 0–4，每个词最关注谁 | `torch.rand`（全是正数）：所有种子、所有词最关注的都是 `journey`；`torch.randn`：随种子变化（`step` / `one` 为主），同一种子下多数词看向同一个词。随机权重的注意力没有语义 |
+| 2026-11-30 | 步骤 4：`SelfAttention_v1`（seed 123） | 输出与步骤 3 手写版、官方 notebook 一致；18 个参数；步骤 3 的 `W_query` 是普通张量（`requires_grad=False`），忘了 `nn.Parameter` 的版本登记 0 个参数 |
+| 2026-11-30 | 步骤 4：`SelfAttention_v2`（seed 789）与两种初始化 | 输出 `[-0.0739, 0.0713] …` 与官方一致，各行几乎相同。权重：v1 为 0.0740 ~ 0.8665（均值 0.3768），v2 为 -0.5105 ~ 0.5191（均值 0.0248）；v2 的分数 -0.0511 ~ 0.4656，权重 0.148 ~ 0.204（接近均匀的 0.1667） |
+| 2026-11-30 | 步骤 4：把 v2 的权重转置抄入 v1；对照 `F.scaled_dot_product_attention` | 抄入后 v1 与 v2 输出一致；SDPA 与 v2 输出一致（`allclose`，`atol=1e-6`） |
+| 2026-11-30 | 步骤 4：玩具训练，Adam、`lr=0.05`、200 步，损失 `-log(w[one, step])` | 损失 1.8422 → 0.0022；`w[one, step]` 0.1585 → 0.9978；所有词对 `step` 的权重都 ≥ 0.9978（共享权重，一格监督带偏了所有词） |
+| 2026-11-30 | 步骤 4：输入 `(3, 6, 3)` 的 batch | `keys` 为 `(3, 6, 2)`，`keys.T` 变成 `(2, 6, 3)`，`sa_v2(batch)` 报 `RuntimeError`；改用 `transpose(-2, -1)` 得到 `(3, 6, 6)` 的分数 |
+| 2026-11-30 | 步骤 5：不加掩码，只改最后一个词 `step` 的向量 | 每个位置的输出都变了（变化量 0.1606 ~ 0.1641），包括第一个词 `Your`：后面的词泄露给了前面 |
+| 2026-11-30 | 步骤 5：做法 A（`tril` + 重新归一化）vs 做法 B（`-inf` + softmax） | 两者的 6×6 权重 `allclose`；第 1 行 `[1, 0, …]`，第 2 行 `[0.5517, 0.4483, 0, …]`，最后一行与无掩码时相同；乘掩码后行和为 0.1921 / 0.3700 / 0.5357 / 0.6775 / 0.8415 / 1.0000；第 1 个词的上下文向量 == 它自己的 value |
+| 2026-11-30 | 步骤 5：`keepdim` 忘了写；`diagonal=0` | 忘了 `keepdim=True`：不报错，行和变成 1.0000 / 1.5108 / 1.8183 / 1.9665 / 2.1468 / 2.3458；`diagonal=0`：第 1 行全是 `nan`，其余行和仍为 1 |
+| 2026-11-30 | 步骤 5：`manual_seed(123)` 下 `Dropout(0.5)` 作用于 6×6 全 1 | 取值只有 0 和 2.0，15 / 36 个元素被置 0（41.7%，不是正好一半）；对因果权重做 dropout 10000 次，每行的和平均 0.9950 ~ 1.0050，期望保持为 1；`eval()` 后恒等 |
+| 2026-11-30 | 步骤 5：`CausalAttention`（抄入 `sa_v2` 的权重，`dropout=0`）输入 `(2, 6, 3)` | 输出 `(2, 6, 2)`，与做法 B 手算一致；`parameters()` 只有 3 个 `weight`，`buffers()` 有 `mask`，`state_dict()` 的键含 `mask`；与 `F.scaled_dot_product_attention(..., is_causal=True)` 一致（`atol=1e-6`） |
+| 2026-11-30 | 步骤 5：因果性验证与 train / eval | 只改最后一个词：前 5 个位置变化量 0.000000，`step` 变化 0.161579；只输入前 4 个词，输出等于完整输出的前 4 个位置；`dropout=0.5` 时 train 模式两次调用结果不同，`eval()` 后相同且等于无 dropout 的版本 |
+| 2026-11-30 | 步骤 6：`MultiHeadAttentionWrapper`（`manual_seed(123)`，2 个头，每头 `d_out=2`）输入 `(2, 6, 3)` | 输出 `(2, 6, 4)`，与官方 notebook 一致（第 1 行 `[-0.4519, 0.2216, 0.4772, 0.1063]`）；36 个参数 |
+| 2026-11-30 | 步骤 6：拆头小例子（`arange(16)`，2 个词 × 8 通道，2 个头） | 头 0 拿到每个词的前 4 个通道，头 1 拿后 4 个；`transpose` 后不连续，直接 `view` 报错；`contiguous().view` 与 `reshape` 都能还原；漏掉 `transpose` 直接 `view` 不报错，词 0 变成 `[0, 1, 2, 3, 8, 9, 10, 11]` |
+| 2026-11-30 | 步骤 6：`MultiHeadAttention`（`d_out=4`，2 个头）形状走一遍 | `(2,6,4)` → `(2,6,2,2)` → `(2,2,6,2)` → 分数 `(2,2,6,6)` → `(2,2,6,2)` → `(2,6,4)`；56 个参数 = 36 + `out_proj` 的 20；把并排版的权重按行摞进来（`out_proj` 设为恒等）后输出一致 |
+| 2026-11-30 | 步骤 6：对照 `nn.MultiheadAttention` 与 SDPA 的 4 维输入 | `in_proj_weight` 形状 `(12, 4)`；两者与手写 `MultiHeadAttention` 的输出均一致（`atol=1e-6`） |
+| 2026-11-30 | 步骤 6：多头之后的因果性 | 只改最后一个词，前 5 个位置变化 0.000000，最后一个位置 0.257128 |
+| 2026-11-30 | 步骤 6：GPT-2 规模 | small（768 维、12 头）与 XL（1600 维、25 头）的 `head_dim` 都是 64；单层注意力参数 2,360,064 / 10,241,600；small 的分数矩阵 12 × 1024 × 1024 = 12,582,912 个数 |
+| 2026-11-30 | 步骤 6：并排版 vs 拆头版耗时（CPU，中位数） | `batch=4, n=256, d=768, 12 头`：6.15 ms vs 5.60 ms；`batch=2, n=128, d=256, 8 头`：0.71 ms vs 0.41 ms。同一量级，随机器和运行而变，不是「快很多」的证据 |
+| 2026-11-30 | 沉淀：`tests/test_ch03.py` 对照 PyTorch 内置 | 26 个测试全部通过（含原有 5 个环境测试，共 31 个）；`ruff check` 与 `ruff format --check` 无问题 |
+| 2026-11-30 | 沉淀：对 `ch03.py` 做 10 种变异，看测试能不能抓到 | 第一轮抓到 9 / 10，漏掉「`MultiHeadAttentionWrapper` 用普通 list 代替 `nn.ModuleList`」；补一个检查参数登记的测试后，10 / 10 全部抓到 |
+
+## 疑问
