@@ -30,10 +30,14 @@ GPT-2 权重：`llm_lab.download_gpt2(...)` 下载 safetensors 到 `models/`，�
 
 ### 来自前面章节的什么
 
-- **ch04**：`GPTModel`。
-- **ch05**：`load_weights_into_gpt`（加载预训练权重）。ch05 的 5.5 没做完，这一章没法开始。
-- **ch04、ch05 的工具函数**：`generate_text_simple`（ch04）、`text_to_token_ids`、`token_ids_to_text`（ch05）。分类用的损失和准确率函数是本章自己定义的，不是从 ch05 搬来的。
+- **ch04**：`GPTModel`，本仓库已沉淀为 `llm_lab.ch04`，直接 `from llm_lab.ch04 import GPTModel`。
+- **ch05**：`load_weights_into_gpt`（加载预训练权重）。ch05 的 5.5 没做完，这一章没法开始。本仓库已沉淀为 `llm_lab.ch05`：`load_pretrained_gpt2("gpt2")` 一步得到加载好预训练权重的模型。
+- **ch04、ch05 的工具函数**：`generate_text_simple`（ch04）、`text_to_token_ids`、`token_ids_to_text`（ch05），都在 `llm_lab.ch04`、`llm_lab.ch05` 里。分类用的损失和准确率函数是本章自己定义的，不是从 ch05 搬来的。
 - **ch02**：步骤 3 的特殊 token（填充用 `<|endoftext|>`）、步骤 5 的 `Dataset` / `DataLoader`。
+
+### 本机性能（Apple M5，32 GB 统一内存，MPS；2026-12-01 实测）
+
+跑得动，而且很轻松。用随机初始化的权重实测（只测算力，和真实权重的计算量一样）：GPT-2 small（124M）换成 2 分类头、只训练最后一个块 + `final_norm` + 分类头（约 709 万个参数），`batch_size = 8`、序列 120 个 token：**每步约 0.11 秒，占用约 1 GB**；书里的设置是 5 个 epoch、训练集 1045 条，约 650 步，**纯训练约 1.2 分钟**（不含评估）。书里写的是在 M3 MacBook Air 上约 5 分钟。
 
 ### 补法
 

@@ -49,7 +49,7 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 - [x] 步骤 4 · 残差连接（4.4）
 - [x] 步骤 5 · `TransformerBlock`（4.5）
 - [x] 步骤 6 · `GPTModel`、参数量、`generate_text_simple`（4.6–4.7）
-- [ ] 沉淀：`src/llm_lab/ch04.py` + 对照测试 `tests/test_ch04.py`
+- [x] 沉淀：`src/llm_lab/ch04.py` + 对照测试 `tests/test_ch04.py`
 
 ## 笔记
 
@@ -115,6 +115,13 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 - 未训练的模型输出乱码：每步选中 token 的概率只有 `10⁻⁴` 量级，是均匀分布（`2.0×10⁻⁵`）的 7 ~ 14 倍，没有明确偏好。
 - 细节：`context_size=4` 时从第 2 个新 token 起结果就不同（模型只能看到最后 4 个 token）；直接喂 1025 个 token 在 `pos_emb` 处 `IndexError`；对 batch 里每句同时生成；每步都重新过一遍整个序列（现代推理引擎用 KV cache 避免，本章不做）。
 - 在 macOS 上导入 `transformers` 会让 torch 打印一条无关的 distributed 警告（带时间戳），notebook 里把对应的 logger 静音了，免得输出里混进噪声。
+
+**沉淀到 `src/llm_lab/ch04.py`**
+
+- 后面的章节直接 `from llm_lab.ch04 import GPTModel, generate_text_simple`（ch05 起要用）。收了：`GELU`、`LayerNorm`、`FeedForward`、`TransformerBlock`、`GPTModel`、`generate_text_simple`，以及书里的配置 `GPT_CONFIG_124M`。**没有收**占位的 `DummyGPTModel`、`DummyTransformerBlock`、`DummyLayerNorm`（只用来先把数据流跑通）和各种玩具实验。
+- 与 notebook 的逻辑逐字一致（去掉注释和文档字符串后比较 AST，6 个类 / 函数完全相同）。属性名都沿用书里的，`state_dict` 的 key 和形状与 rasbt 的 checkpoint 完全相同，ch05 可以直接加载。和书里的写法只有一处有意的不同：`GELU` 用 `math.sqrt(2 / math.pi)`，书里用 `torch.sqrt(torch.tensor(2.0 / torch.pi))`，数学上一样，不用每次建一个张量。
+- 对照测试 `tests/test_ch04.py`（32 个）：① 和 PyTorch 内置等价：`LayerNorm`（2 维和 `(b, n, d)`）对 `nn.LayerNorm`、`GELU` 对 `nn.GELU(approximate="tanh")`（与精确版最多差 5e-4）、`TransformerBlock` 对 `nn.TransformerEncoderLayer(norm_first=True)`（拷权重，`qkv_bias` 开和关，并把参数全部随机化，对应关系错了才会被发现）、四个规模的参数量对 HF 的 `GPT2LMHeadModel`（`meta` 设备，不占内存）；② 性质：`LayerNorm` 每个 token 各自归一化且不依赖 batch、用有偏方差、`eps` 防 `nan`、参数是 `scale` / `shift`；`GELU` 的最小值 -0.17 在 `x ≈ -0.75`；前馈网络逐 token 独立；块的因果性、分支置零则恒等、dropout 只在 `train()` 生效、两个 `Dropout` 模块；`GPTModel` 的因果性、超过 `context_length` 报 `IndexError`；`generate_text_simple` 等于手写的 `argmax` 循环、会裁剪上下文；③ rasbt checkpoint 的 17 个 key 和形状；④ 书里的数值：seed 123 下 `GPTModel(GPT_CONFIG_124M)` 的 logits、163,009,536 / 124,412,160 个参数、`Hello, I am` 生成的 10 个 token ID，一块 7,085,568 个参数。
+- 用「变异」检验测试本身：故意把实现改错 10 种（`LayerNorm` 用无偏方差、去掉 `eps`、`GELU` 系数改动、前馈网络放大 2 倍、块里漏了一个捷径、漏了 `norm1`、`GPTModel` 漏了 `final_norm`、没有位置 embedding、`generate_text_simple` 不裁剪上下文、取 `argmin`），10 / 10 都被测试抓到。
 
 ## 实验记录
 

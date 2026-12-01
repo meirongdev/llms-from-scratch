@@ -139,7 +139,7 @@ curl -L -o data/the-verdict.txt \
 - [x] 步骤 5 · 滑动窗口 + DataLoader（2.6）
 - [x] 步骤 6 · token / 位置 embedding（2.7–2.8）
 
-ch02 的实验全部完成。待办：把稳定的代码（`SimpleTokenizerV2`、`GPTDatasetV1`、`create_dataloader_v1`）整理进 `src/llm_lab/ch02.py`，并在 `tests/` 里写对照测试（和 tiktoken / HF / `Tensor.unfold` 比）。
+ch02 的实验全部完成。稳定的代码已经沉淀：`src/llm_lab/ch02.py`（`GPTDatasetV1`、`create_dataloader_v1`）+ 对照测试 `tests/test_ch02.py`，见下面「笔记」末尾的「沉淀」一节。
 
 ## 笔记
 
@@ -197,6 +197,13 @@ ch02 的实验全部完成。待办：把稳定的代码（`SimpleTokenizerV2`�
 - 参数量：token 表 = 词表 × 维度，是大头；真实 GPT-2 124M 的 token 表 3860 万、位置表 79 万，合计占总参数的 31.6%。
 - embedding 的含义是训练塑造出来的：真实 GPT-2 的 token 最近邻是同词异写（大小写、复数、前导空格）和语义相关的词；随机初始化的最近邻毫无关系。位置向量随位置平滑变化（相邻位置相似度约 1.00，远处可以是负相关），随机初始化的则两两约为 0。
 - 权重文件放在 `models/gpt2/model.safetensors`（约 548MB，不进 git），ch05 加载预训练权重时会复用。
+
+**沉淀到 `src/llm_lab/ch02.py`**
+
+- 后面的章节直接 `from llm_lab.ch02 import create_dataloader_v1`（ch05 起要用）。收了两个：`GPTDatasetV1`、`create_dataloader_v1`。**没有收**手写的词级 tokenizer（`SimpleTokenizerV1` / `V2`）：它们只用来理解词表和 `<|unk|>`，后面的章节不会再用。
+- 与 notebook 的逻辑逐字一致（去掉注释和文档字符串后比较 AST，完全相同），只在文档字符串里补了两条行为说明：① `shuffle=True` 时打乱的顺序在 `iter(loader)` 时才抽，要在开始迭代之前固定种子；② 文本短到凑不够一个窗口时，数据集是空的：`shuffle=False` 得到空的 DataLoader，**`shuffle=True` 则直接报 `ValueError`（样本数为 0）**。第二条纠正了 ch05 notebook 里一处不准确的注释（原来写「DataLoader 会是空的」）。
+- 对照测试 `tests/test_ch02.py`（15 个）：① 和 PyTorch 内置等价：窗口和 `Tensor.unfold(0, L + 1, stride)` 逐元素一致（`stride` 为 1 / 4 / 7）；第一个窗口和 tiktoken 的编码一致；② 性质：`y` 是 `x` 错开一位、样本数 = `ceil((N - L) / stride)`、`<|endoftext|>` 被当成特殊 token、`stride > L` 时窗口之间有缺口、短文本的两种行为、DataLoader 的形状和 `drop_last`、**打乱顺序在迭代时才抽**（设种子 → 创建 → 迭代可复现；创建之后再设种子、迭代前设也可复现；设了种子但迭代前消耗了随机数则顺序会变）；③ 书里的数值（需要 `data/the-verdict.txt`，没有就跳过）：5145 个 token、`stride=1` 的第一个 batch `[40, 367, 2885, 1464]`、5141 个窗口，以及 ch05 里训练 18 个窗口 / 9 个 batch / 4608 个 token、验证 2 个窗口 / 512 个 token。
+- 用「变异」检验测试本身：故意把实现改错 5 种（目标错开两位、窗口起点多一个、`stride` 被忽略、去掉 `allowed_special`、`shuffle` 被忽略），5 / 5 都被测试抓到。
 
 ## 实验记录
 

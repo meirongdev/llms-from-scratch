@@ -38,7 +38,10 @@ ch01/ … ch07/, appendix-A|D|E/   每章的 notebook 和笔记（README.md）�
 src/llm_lab/                     自己的实现，读完一章把稳定代码沉淀为 chXX.py
   ├── utils.py                   get_device()、DATA_DIR、MODELS_DIR
   ├── hub.py                     download_gpt2()：下载 GPT-2 safetensors 权重
-  └── ch03.py                    注意力：SelfAttention、CausalAttention、MultiHeadAttention（已沉淀）
+  ├── ch02.py                    GPTDatasetV1、create_dataloader_v1：滑动窗口 + DataLoader
+  ├── ch03.py                    注意力：SelfAttention、CausalAttention、MultiHeadAttention
+  ├── ch04.py                    GPT 模型：LayerNorm、GELU、FeedForward、TransformerBlock、GPTModel、generate_text_simple
+  └── ch05.py                    损失、训练循环、generate（temperature + top-k）、加载 GPT-2 预训练权重
 tests/                           测试：拿自己的实现和 PyTorch/HF 的成熟实现对照
 scripts/check_env.py             环境自检
 data/                            数据集（不进 git）
@@ -54,7 +57,7 @@ models/                          GPT-2 权重和训练出来的 checkpoint（不
 5. 笔记和实验结论记在 `chXX/README.md`
 6. 读不懂时：先看该章 README 的「前置知识与学习材料」（每章都有：这章需要先会什么、依赖前面哪几章），PyTorch 基础看 [appendix-A](appendix-A/README.md)；连基础概念都不熟的话，先看下面的「零基础学习路线」
 
-对照测试的样子（示意，以 ch04 为例：书里手写的 LayerNorm、GELU 和 PyTorch 内置模块等价；`llm_lab.ch04` 要做完 ch04 才有，已有的真实例子见 [tests/test_ch03.py](tests/test_ch03.py)）：
+对照测试的样子（以 ch04 为例：书里手写的 LayerNorm、GELU 和 PyTorch 内置模块等价，完整的在 [tests/test_ch04.py](tests/test_ch04.py)）：
 
 ```python
 import torch
@@ -132,10 +135,10 @@ def test_gelu_matches_pytorch():
 
 - [ ] Appendix A · PyTorch 入门（不熟 PyTorch 的话建议先读）
 - [ ] Ch01 · 理解大语言模型
-- [x] Ch02 · 处理文本数据（实验完成，代码还没沉淀进 `llm_lab`）
+- [x] Ch02 · 处理文本数据（已沉淀为 `llm_lab.ch02`，有对照测试）
 - [x] Ch03 · 编码注意力机制（已沉淀为 `llm_lab.ch03`，有对照测试）
-- [x] Ch04 · 从零实现 GPT 模型（实验完成，代码还没沉淀进 `llm_lab`）
-- [ ] Ch05 · 在无标注数据上预训练
+- [x] Ch04 · 从零实现 GPT 模型（已沉淀为 `llm_lab.ch04`，有对照测试）
+- [x] Ch05 · 在无标注数据上预训练（已沉淀为 `llm_lab.ch05`，有对照测试）
 - [ ] Ch06 · 微调做文本分类
 - [ ] Ch07 · 微调以遵循指令
 - [ ] Appendix D · 训练循环的进阶技巧
