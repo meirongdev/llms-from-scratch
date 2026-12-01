@@ -12,6 +12,7 @@
 | Python | 3.15 | |
 | PyTorch | 2.15 | Apple Silicon 走 MPS，设备选择用 `torch.accelerator` |
 | GPT-2 权重 | safetensors + `huggingface_hub` | 取代书里依赖 TensorFlow 的 `gpt_download.py` |
+| 平台 | Apple Silicon macOS、Linux | `uv.lock` 只解析这两类，Intel Mac 和 Windows 不支持 |
 | 对照实现 | PyTorch 内置模块、HF `transformers` 5 | 验证自己写的组件（`ref` 依赖组，默认安装） |
 
 和书的配置相比：**没有 TensorFlow**，也**没有 `llms-from-scratch` 包**（它只支持 Python < 3.15）。书里的参考实现直接读 [pkg/llms_from_scratch](https://github.com/rasbt/LLMs-from-scratch/tree/main/pkg/llms_from_scratch)。
@@ -20,6 +21,8 @@
 
 ```bash
 uv sync                               # 安装依赖
+curl -L -o data/the-verdict.txt \
+  https://raw.githubusercontent.com/rasbt/LLMs-from-scratch/main/ch02/01_main-chapter-code/the-verdict.txt   # ch02 起用的数据（不进 git）
 uv run python scripts/check_env.py    # 自检：版本、MPS、bf16、SDPA、safetensors
 uv run jupyter lab                    # 打开 JupyterLab
 uv run pytest                         # 跑测试
@@ -34,7 +37,8 @@ VS Code：直接打开仓库，notebook 内核选 `.venv/bin/python`。
 ch01/ … ch07/, appendix-A|D|E/   每章的 notebook 和笔记（README.md），与书的目录一一对应
 src/llm_lab/                     自己的实现，读完一章把稳定代码沉淀为 chXX.py
   ├── utils.py                   get_device()、DATA_DIR、MODELS_DIR
-  └── hub.py                     download_gpt2()：下载 GPT-2 safetensors 权重
+  ├── hub.py                     download_gpt2()：下载 GPT-2 safetensors 权重
+  └── ch03.py                    注意力：SelfAttention、CausalAttention、MultiHeadAttention（已沉淀）
 tests/                           测试：拿自己的实现和 PyTorch/HF 的成熟实现对照
 scripts/check_env.py             环境自检
 data/                            数据集（不进 git）
@@ -50,7 +54,7 @@ models/                          GPT-2 权重和训练出来的 checkpoint（不
 5. 笔记和实验结论记在 `chXX/README.md`
 6. 读不懂时：先看该章 README 的「前置知识与学习材料」（每章都有：这章需要先会什么、依赖前面哪几章），PyTorch 基础看 [appendix-A](appendix-A/README.md)；连基础概念都不熟的话，先看下面的「零基础学习路线」
 
-对照测试的样子（以 ch04 为例：书里手写的 LayerNorm、GELU 和 PyTorch 内置模块等价）：
+对照测试的样子（示意，以 ch04 为例：书里手写的 LayerNorm、GELU 和 PyTorch 内置模块等价；`llm_lab.ch04` 要做完 ch04 才有，已有的真实例子见 [tests/test_ch03.py](tests/test_ch03.py)）：
 
 ```python
 import torch
@@ -128,8 +132,8 @@ def test_gelu_matches_pytorch():
 
 - [ ] Appendix A · PyTorch 入门（不熟 PyTorch 的话建议先读）
 - [ ] Ch01 · 理解大语言模型
-- [ ] Ch02 · 处理文本数据
-- [ ] Ch03 · 编码注意力机制
+- [x] Ch02 · 处理文本数据（实验完成，代码还没沉淀进 `llm_lab`）
+- [x] Ch03 · 编码注意力机制（已沉淀为 `llm_lab.ch03`，有对照测试）
 - [ ] Ch04 · 从零实现 GPT 模型
 - [ ] Ch05 · 在无标注数据上预训练
 - [ ] Ch06 · 微调做文本分类

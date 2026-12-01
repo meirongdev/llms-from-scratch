@@ -27,8 +27,12 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 
 ### 来自前面章节的什么
 
-- **ch03**：`MultiHeadAttention`，官方 notebook 直接 `import`。ch03 没做完，这一章写不动。
+- **ch03**：`MultiHeadAttention`，官方 notebook 直接 `import`。ch03 没做完，这一章写不动。本仓库已沉淀为 `llm_lab.ch03`，直接 `from llm_lab.ch03 import MultiHeadAttention`。
 - **ch02 步骤 6**：token embedding 加位置 embedding，`GPTModel` 一上来就是它们；以及用 tiktoken 编码一批文本。
+
+### 本仓库的注意事项
+
+- **模块属性名尽量和书里一致**：想直接加载 HF 上 [`rasbt/gpt2-from-scratch-pytorch`](https://huggingface.co/rasbt/gpt2-from-scratch-pytorch) 的 safetensors（ch05、ch07 都可以用）时，key 是按书里的 `GPTModel` 命名的：`tok_emb`、`pos_emb`、`trf_blocks.N.{att, ff.layers.0, ff.layers.2, norm1, norm2}`、`final_norm`（`scale` / `shift`）、`out_head`。`att` 下是 `W_query` / `W_key` / `W_value` / `out_proj` / `mask`，`llm_lab.ch03` 里的命名已经对上了（文件里的 `mask` 是 float32，我们的是 bool，`load_state_dict` 会自动转换，已验证）。
 
 ### 补法
 

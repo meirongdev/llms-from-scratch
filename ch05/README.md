@@ -35,7 +35,13 @@ ch05 是全书第一次真正**训练**模型，会用到完整的训练循环�
 
 ### 本仓库的注意事项
 
-5.5 加载 OpenAI 预训练权重是本章最费劲的部分。官方 notebook 里用来逐层赋值的 `assign` 在这一部分出现了 22 处，也就是把外部权重的 key 对应到自己的 `GPTModel`。本仓库用 safetensors 加 `download_gpt2()`（见上面「本章内容」），不用官方依赖 TensorFlow 的 `gpt_download.py`，但**映射这一步仍然要自己做**。
+5.5 加载 OpenAI 预训练权重是本章最费劲的部分。官方 notebook 里用来逐层赋值的 `assign` 在这一部分出现了 22 处，也就是把外部权重的 key 对应到自己的 `GPTModel`。本仓库用 safetensors 加 `download_gpt2()`（见上面「本章内容」），不用官方依赖 TensorFlow 的 `gpt_download.py`，但**映射这一步仍然要自己做**。用 `download_gpt2()` 下到的 `model.safetensors` 实测，和书里的 `GPTModel` 有三处差异：
+
+- **`(in, out)` 布局**：HF 的 GPT-2 用 `Conv1D`，`c_attn`、`c_proj`、`mlp.c_fc`、`mlp.c_proj` 的 `weight` 都是 `(in, out)`（如 `h.0.attn.c_attn.weight` 是 `(768, 2304)`），和 `nn.Linear` 的 `(out, in)` 相反，赋值前要转置。
+- **Q / K / V 是融合的**：`c_attn.weight` 沿最后一维是 `[Wq | Wk | Wv]`，要先拆成三份（各 `(768, 768)`）再转置；`c_attn.bias`（`(2304,)`）也要拆成三段。
+- **没有 `lm_head.weight`**：HF 的 GPT-2 把输出层和 `wte` 共享权重。书里的 `GPTModel` 有独立的 `out_head`，所以要把 `wte` 也赋给它。
+
+文件里另有每层一个 `h.N.attn.bias`，是掩码缓冲区，不是参数，不用加载。数参数个数时过滤要匹配 `.attn.bias`（带点）：`c_attn.bias` 也以 `attn.bias` 结尾，是真参数，ch02 notebook 的 6.8 就在这里踩过坑。
 
 ### 补法
 

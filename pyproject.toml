@@ -50,5 +50,8 @@ testpaths = ["tests"]
 line-length = 140
 target-version = "py315"
 
+[tool.ruff.format]
+exclude = ["*.ipynb"]  # notebook 是学习过程的记录，不强制统一格式；lint 仍然检查 notebook
+
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "UP", "B"]
