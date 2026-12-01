@@ -120,7 +120,12 @@ ID 3 → [-0.40,  0.97, -1.15]    ← 输入 ID 3，就取这一行
 
 ## 数据准备
 
-`the-verdict.txt` 下载自[官方仓库](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch02/01_main-chapter-code)，放在 `data/`（不进 git）。
+`the-verdict.txt` 下载自[官方仓库](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch02/01_main-chapter-code)，放在 `data/`（不进 git，20,479 字节）：
+
+```bash
+curl -L -o data/the-verdict.txt \
+  https://raw.githubusercontent.com/rasbt/LLMs-from-scratch/main/ch02/01_main-chapter-code/the-verdict.txt
+```
 
 ## 进度
 
@@ -159,8 +164,8 @@ ch02 的实验全部完成。待办：把稳定的代码（`SimpleTokenizerV2`�
 - `<|unk|>` 让 `encode` 不再崩溃，但有损：所有未知词变成同一个 ID，原词找不回来。它也不罕见：前 80% 建词表、后 20% 里有 12.7% 的 token 是未知的。
 - `<|endoftext|>` 用来分隔文档：每篇 encode 后接一个，拼成一条训练流，免得模型把不相关的文本当连续的。
 - 特殊 token 追加在词表末尾，旧 ID 不变。
-- 现代 tokenizer 不靠 `<|unk|>`，而是用字节兜底：GPT-2 是字节级 BPE，Llama 系是 SentencePiece 的 byte fallback，所以词表外的词根本不存在。代价是中文、emoji 要用更多 token。
-- 不同模型的特殊 token 设计不同：GPT-2 只有 `<|endoftext|>`（ID 50256，最后一个 ID）；TinyLlama 有 BOS / EOS / UNK / PAD，`encode` 会自动加 BOS，PAD 借用 EOS。这和 Recipes 第 4 章 Tokenizer 工具箱检查的是同一批东西。
+- 现代 tokenizer 不靠 `<|unk|>`，而是用字节兜底：GPT-2 是字节级 BPE，Llama 2 / TinyLlama 是 SentencePiece 的 byte fallback（Llama 3 起换成了 tiktoken 系的字节级 BPE），所以词表外的词根本不存在。代价是中文、emoji 要用更多 token。
+- 不同模型的特殊 token 设计不同：GPT-2 只有 `<|endoftext|>`（ID 50256，最后一个 ID）；TinyLlama（沿用 Llama 2 的 tokenizer）有 BOS / EOS / UNK，没有专门的 PAD（`pad_token` 借用 EOS），`encode` 会自动加 BOS。
 
 **步骤 4 · BPE**
 
@@ -174,8 +179,8 @@ ch02 的实验全部完成。待办：把稳定的代码（`SimpleTokenizerV2`�
 **步骤 5 · 滑动窗口与 DataLoader**
 
 - 训练样本是 `(x, y)`，`y` 比 `x` 错开一位；一个长度 `L` 的窗口同时包含 `L` 个预测任务（每个位置用它及之前的上下文预测下一个 token）。
-- 窗口起点是 `range(0, N - L, stride)`，样本数 = `ceil((N - L) / stride)`。`stride` 小则重叠多、浪费算力、易过拟合；`stride > L` 会丢数据（`L=4, stride=8` 时一半 token 从没出现过）；`stride = L` 无重叠不丢数据。
-- `Dataset` 管「第 i 个样本是什么」（`__len__` + `__getitem__`），`DataLoader` 管分批、打乱、`drop_last`；复现实验要在创建 DataLoader 前固定种子。
+- 窗口起点是 `range(0, N - L, stride)`，样本数 = `ceil((N - L) / stride)`。`stride` 小则重叠多、浪费算力、易过拟合；`stride > L` 会丢数据（`L=4, stride=8` 时一半 token 从没当过输入，算上目标也有约 3/8 完全没出现）；`stride = L` 无重叠不丢数据。
+- `Dataset` 管「第 i 个样本是什么」（`__len__` + `__getitem__`），`DataLoader` 管分批、打乱、`drop_last`；复现实验要在开始迭代（`iter(loader)` / `for` 循环）之前固定种子，并且中间不要消耗别的随机数：打乱的顺序是迭代开始时才抽的，创建 DataLoader 本身不消耗随机数。
 - `Tensor.unfold(0, L + 1, stride)` 一步取出所有窗口，和手写 Dataset 逐元素一致，可以写进 `tests/` 当对照。
 - HF 因果语言模型通常传 `labels = input_ids`，错位由模型算损失时完成；我们这里是在数据里提前错开，二者等价。
 - GPT-2 的 5 万词表在这篇文本上只比词级多约 10% 的 token（5145 vs 4690），而 1015 的小词表多约一半。
@@ -189,7 +194,7 @@ ch02 的实验全部完成。待办：把稳定的代码（`SimpleTokenizerV2`�
 - 用「平均池化」演示位置信息是错误的设计：`mean(token + pos) = mean(token) + mean(pos)`，仍与顺序无关；要用非线性的注意力才看得出来。
 - 位置 embedding 是**固定行数的表**（`nn.Embedding(L, dim)`）：序列长度超过 `L` 时，`torch.arange(seq_len)` 本身不会报错，查表那一步才会 `IndexError`。GPT-2 因此最多处理 1024 个 token。
 - 现代模型多用 **RoPE**：不查表，在注意力里对 Q、K 按位置旋转，点积只取决于**相对距离**（零基础版 B5 验证过：距离相同的位置，点积完全相同；相加式的绝对位置 embedding 则不满足）。但「没有表」不等于任意长度，超出训练长度仍要靠位置插值、YaRN 等方法。RoPE 作用在 Q、K 上，不是输入 embedding 上，学完 ch03 再回头看会更清楚。
-- 参数量：token 表 = 词表 × 维度，是大头；真实 GPT-2 124M 的 token 表 3860 万、位置表 79 万，合计占总参数的 31.7%。
+- 参数量：token 表 = 词表 × 维度，是大头；真实 GPT-2 124M 的 token 表 3860 万、位置表 79 万，合计占总参数的 31.6%。
 - embedding 的含义是训练塑造出来的：真实 GPT-2 的 token 最近邻是同词异写（大小写、复数、前导空格）和语义相关的词；随机初始化的最近邻毫无关系。位置向量随位置平滑变化（相邻位置相似度约 1.00，远处可以是负相关），随机初始化的则两两约为 0。
 - 权重文件放在 `models/gpt2/model.safetensors`（约 548MB，不进 git），ch05 加载预训练权重时会复用。
 
@@ -211,13 +216,15 @@ ch02 的实验全部完成。待办：把稳定的代码（`SimpleTokenizerV2`�
 | 2026-11-28 | 步骤 4：同一文本在 GPT-2 / cl100k / TinyLlama 下的 token 数 | 英文 10/10/12；中文 18 字 34/22/31；Python 代码 28/17/20。GPT-2 缩进里每个空格一个 token，cl100k 合成一个 |
 | 2026-11-28 | 步骤 4：HF `AutoTokenizer("gpt2")` vs tiktoken | 4 段文本编码结果完全一致 |
 | 2026-11-28 | 步骤 5：GPT-2 BPE 编码全文；实现 `GPTDatasetV1` / `create_dataloader_v1` | 5145 个 token（词级 4690），与官方一致；`stride=1` 的第一个 batch 是 `[40, 367, 2885, 1464]`，与官方一致；`y[:-1] == x[1:]` 对全部 5141 个样本成立 |
-| 2026-11-28 | 步骤 5：`max_length=4`，`stride` ∈ {1, 2, 4, 8} | 样本数 5141 / 2571 / 1286 / 643，与公式 `ceil((N-L)/stride)` 吻合；每个 token 平均当输入 4 / 2 / 1 / 0.5 次，`stride=8` 时一半 token 从未被用到 |
+| 2026-11-28 | 步骤 5：`max_length=4`，`stride` ∈ {1, 2, 4, 8} | 样本数 5141 / 2571 / 1286 / 643，与公式 `ceil((N-L)/stride)` 吻合；每个 token 平均当输入 4 / 2 / 1 / 0.5 次，`stride=8` 时一半 token 从未当过输入（算上目标，约 3/8 完全没出现） |
 | 2026-11-28 | 步骤 5：`unfold` vs 手写 Dataset | `stride` 为 1 和 4 时输入、目标都逐元素一致 |
 | 2026-11-28 | 步骤 5：`max_length=256, stride=128, batch_size=8` | 39 个样本、4 个批，`drop_last` 丢掉 7 个样本（约 18%）；固定种子后两次打乱结果相同 |
 | 2026-11-28 | 步骤 6：`nn.Embedding(6, 3)`，种子 123 | 权重与官方 notebook 一致；`embedding(ids) == weight[ids] == one_hot @ weight`；反向传播后只有出现过的行 `[1, 2, 3, 5]` 有梯度 |
 | 2026-11-28 | 步骤 6：`vocab=50257, dim=256, context=4`，一批 `(8, 4)` | token `(8, 4, 256)` + 位置 `(4, 256)` → 输入 `(8, 4, 256)`，与官方一致；token 表 12,865,792 参数，位置表 1,024；真实 GPT-2 124M：token 表 38,597,376，位置表 786,432 |
 | 2026-11-28 | 步骤 6：同一 token 在位置 0 和 2；最简自注意力对倒序输入 | 无位置：两处向量相同，倒序输入的输出 == 正序输出倒过来（True）；有位置：向量不同，不再相等（False）。平均池化的版本加了位置后仍是 True，说明那个演示设计错了 |
-| 2026-11-28 | 步骤 6：读取真实 GPT-2 的 `wte`(50257, 768) / `wpe`(1024, 768) 做最近邻和位置相似度（6.8） | token 表的最近邻有意义：` king` → ` kings`/` King`/` queen`/` prince`，` Monday` → 其余星期几，` Paris` → ` France`/` French`/` London`；随机初始化的则毫无关系。位置向量：`p` 与 `p+1` 相似度 1.00，相距 300 时 0.36 / −0.09 / −0.80（位置 10 / 100 / 500），随机初始化约 0。embedding 共 39,383,808 个参数，占 124,412,160 的 31.7% |
+| 2026-11-28 | 步骤 6：读取真实 GPT-2 的 `wte`(50257, 768) / `wpe`(1024, 768) 做最近邻和位置相似度（6.8） | token 表的最近邻有意义：` king` → ` kings`/` King`/` queen`/` prince`，` Monday` → 其余星期几，` Paris` → ` France`/` French`/` London`；随机初始化的则毫无关系。位置向量：`p` 与 `p+1` 相似度 1.00，相距 300 时 0.36 / −0.09 / −0.80（位置 10 / 100 / 500），随机初始化约 0。embedding 共 39,383,808 个参数，占 124,439,808 的 31.6% |
 | 2026-11-28 | 步骤 6（零基础版 B4–B5）：位置表越界；迷你 RoPE 对比相加式绝对位置 embedding | 4 行位置表：长度 4 查表成功，长度 5 → `IndexError: index out of range in self`（`arange` 本身不报错）。RoPE：距离同为 3 的 `(2,5)`、`(10,13)`、`(1000,1003)` 点积全是 0.365282，距离 4 变成 0.526401；相加式绝对位置：距离同为 3 却是 2.12 / 4.40 / 2.29 |
+| 2026-12-01 | 复核步骤 5：`stride=8, max_length=4` 的覆盖率；DataLoader 的随机种子 | 一半的 token 从没当过输入，`x` 和 `y` 都没出现的占 37.5%（旧写法「一半从没出现」不准确）；shuffle 顺序在 `iter()` 时才抽：「创建后再设种子、再迭代」可复现，「设种子、创建、消耗一次随机数、再迭代」不可复现 |
+| 2026-12-01 | 复核步骤 6.8 的参数总数 | 过滤掩码缓冲区时用了 `endswith("attn.bias")`，误伤了 `c_attn.bias`（真参数，12 × 2304 = 27,648 个），总数少算成 124,412,160；改成 `endswith(".attn.bias")` 后是 124,439,808，与手算（wte + wpe + 12 × 7,087,872 + ln_f）一致，embedding 占比 31.6% |
 
 ## 疑问

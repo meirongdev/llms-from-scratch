@@ -14,7 +14,7 @@
 
 Alpaca 格式 prompt → 自定义 collate（padding、`-100` 忽略 token）→ 微调 GPT-2 medium（355M）→ 用 Ollama 里的 Llama 3 给回复打分（需 `brew install ollama && ollama pull llama3`）。
 
-GPT-2 权重：`llm_lab.download_gpt2(...)` 下载 safetensors 到 `models/`，不用书里依赖 TensorFlow 的 `gpt_download.py`。 书里提到 `openai-community/gpt2-medium` 的 safetensors 在 `generate` 时可能有问题；遇到时改用 HF 上 `rasbt/gpt2-from-scratch-pytorch` 的 `gpt2-medium-355M.safetensors`（已是书中 GPTModel 的 key 命名）。
+GPT-2 权重：`llm_lab.download_gpt2(...)` 下载 safetensors 到 `models/`，不用书里依赖 TensorFlow 的 `gpt_download.py`。 官方 bonus 的 [weight-loading-hf-safetensors.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/02_alternative_weight_loading/weight-loading-hf-safetensors.ipynb) 里有一行注释，说 `openai-community/gpt2-medium` 的这个文件 “seems to have issues via `generate`”（没有说明原因）；遇到时改用 HF 上 `rasbt/gpt2-from-scratch-pytorch` 的 `gpt2-medium-355M.safetensors`（已是书中 GPTModel 的 key 命名）。
 
 ## 前置知识与学习材料
 
