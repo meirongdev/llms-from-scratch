@@ -41,7 +41,8 @@ src/llm_lab/                     自己的实现，读完一章把稳定代码�
   ├── ch02.py                    GPTDatasetV1、create_dataloader_v1：滑动窗口 + DataLoader
   ├── ch03.py                    注意力：SelfAttention、CausalAttention、MultiHeadAttention
   ├── ch04.py                    GPT 模型：LayerNorm、GELU、FeedForward、TransformerBlock、GPTModel、generate_text_simple
-  └── ch05.py                    损失、训练循环、generate（temperature + top-k）、加载 GPT-2 预训练权重
+  ├── ch05.py                    损失、训练循环、generate（temperature + top-k）、加载 GPT-2 预训练权重
+  └── ch06.py                    分类微调：SMS 数据准备、SpamDataset、换头与冻结、取哪个位置分类、训练循环、classify_review
 tests/                           测试：拿自己的实现和 PyTorch/HF 的成熟实现对照
 scripts/check_env.py             环境自检
 data/                            数据集（不进 git）
@@ -139,7 +140,7 @@ def test_gelu_matches_pytorch():
 - [x] Ch03 · 编码注意力机制（已沉淀为 `llm_lab.ch03`，有对照测试）
 - [x] Ch04 · 从零实现 GPT 模型（已沉淀为 `llm_lab.ch04`，有对照测试）
 - [x] Ch05 · 在无标注数据上预训练（已沉淀为 `llm_lab.ch05`，有对照测试）
-- [ ] Ch06 · 微调做文本分类
+- [x] Ch06 · 微调做文本分类（已沉淀为 `llm_lab.ch06`，有对照测试）
 - [ ] Ch07 · 微调以遵循指令
 - [ ] Appendix D · 训练循环的进阶技巧
 - [ ] Appendix E · 用 LoRA 做参数高效微调
