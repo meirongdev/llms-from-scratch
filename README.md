@@ -43,7 +43,8 @@ src/llm_lab/                     自己的实现，读完一章把稳定代码�
   ├── ch04.py                    GPT 模型：LayerNorm、GELU、FeedForward、TransformerBlock、GPTModel、generate_text_simple
   ├── ch05.py                    损失、训练循环、generate（temperature + top-k）、加载 GPT-2 预训练权重
   ├── ch06.py                    分类微调：SMS 数据准备、SpamDataset、换头与冻结、取哪个位置分类、训练循环、classify_review
-  └── ch07.py                    指令微调：Alpaca 提示词、InstructionDataset、collate（-100、只对回复算损失）、generate_response、请评委打分
+  ├── ch07.py                    指令微调：Alpaca 提示词、InstructionDataset、collate（-100、只对回复算损失）、generate_response、请评委打分
+  └── appendix_a.py              PyTorch 入门：NeuralNetwork、ToyDataset、toy_data、compute_accuracy
 tests/                           测试：拿自己的实现和 PyTorch/HF 的成熟实现对照
 scripts/check_env.py             环境自检
 data/                            数据集（不进 git）
@@ -135,7 +136,7 @@ def test_gelu_matches_pytorch():
 
 ## 进度
 
-- [ ] Appendix A · PyTorch 入门（不熟 PyTorch 的话建议先读）
+- [x] Appendix A · PyTorch 入门（不熟 PyTorch 的话建议先读；用 PyTorch 2.15 的新写法重做，已沉淀为 `llm_lab.appendix_a`，有对照测试）
 - [ ] Ch01 · 理解大语言模型
 - [x] Ch02 · 处理文本数据（已沉淀为 `llm_lab.ch02`，有对照测试）
 - [x] Ch03 · 编码注意力机制（已沉淀为 `llm_lab.ch03`，有对照测试）
