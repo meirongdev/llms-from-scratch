@@ -42,6 +42,10 @@ ENC = tiktoken.get_encoding("gpt2")
 TINY = {"vocab_size": 100, "context_length": 32, "emb_dim": 32, "n_heads": 4, "n_layers": 2, "drop_rate": 0.0, "qkv_bias": True}
 GPT2_FILE = MODELS_DIR / "gpt2" / "model.safetensors"
 needs_gpt2 = pytest.mark.skipif(not GPT2_FILE.exists(), reason="需要 models/gpt2/model.safetensors（llm_lab.download_gpt2('gpt2') 下载）")
+GPT2_MEDIUM_FILE = MODELS_DIR / "gpt2-medium" / "model.safetensors"
+needs_gpt2_medium = pytest.mark.skipif(
+    not GPT2_MEDIUM_FILE.exists(), reason="需要 models/gpt2-medium/model.safetensors（llm_lab.download_gpt2('gpt2-medium') 下载）"
+)
 
 
 def make_hf_model(seed: int = 0) -> GPT2LMHeadModel:
@@ -424,4 +428,33 @@ def test_real_gpt2_weights_reproduce_hf_and_the_book(monkeypatch):
     sampled = generate(gpt, x, max_new_tokens=25, context_size=1024, top_k=50, temperature=1.5)
     assert token_ids_to_text(sampled, ENC).startswith(
         "Every effort moves you toward finding an ideal new way to practice something!\n\nWhat makes us want to be on top of that?"
+    )
+
+
+@needs_gpt2_medium
+def test_real_gpt2_medium_weights_reproduce_hf_and_the_book(monkeypatch):
+    """ch07 用的 355M。书的附加材料里有一行注释说 HF 上这个文件「用 generate 好像有问题」，这里验证在我们的实现里没有。"""
+    monkeypatch.setattr(ch05, "download_gpt2", lambda name: GPT2_MEDIUM_FILE)
+    gpt = load_pretrained_gpt2("gpt2-medium", drop_rate=0.0)
+    assert sum(p.numel() for p in gpt.parameters()) - gpt.out_head.weight.numel() == 354_823_168  # 「355M」
+
+    from safetensors.torch import load_file
+
+    hf = GPT2LMHeadModel(GPT2Config(n_embd=1024, n_layer=24, n_head=16))
+    result = hf.transformer.load_state_dict(load_file(GPT2_MEDIUM_FILE), strict=False)
+    assert result.missing_keys == [] and all(k.endswith(".attn.bias") for k in result.unexpected_keys)  # 多出的只是旧版存的因果掩码
+    hf.eval()
+
+    # 书 7.5：验证集第一条的 Alpaca 提示词，贪心解码 35 个 token
+    prompt = (
+        "Below is an instruction that describes a task. Write a response that appropriately completes the request."
+        "\n\n### Instruction:\nConvert the active sentence to passive: 'The chef cooks the meal every day.'"
+    )
+    x = torch.tensor([ENC.encode(prompt)])
+    with torch.no_grad():
+        assert (gpt(x) - hf(x).logits).abs().max() < 1e-3  # logits 在 100 左右，实测最大差约 2e-4
+    out = generate(gpt, x, max_new_tokens=35, context_size=1024, eos_id=50256)
+    response = token_ids_to_text(out, ENC)[len(prompt) :].replace("### Response:", "").strip()
+    assert (
+        response == "The chef cooks the meal every day.\n\n### Instruction:\n\nConvert the active sentence to passive: 'The chef cooks the"
     )

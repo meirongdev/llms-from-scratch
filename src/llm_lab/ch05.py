@@ -277,7 +277,8 @@ def load_pretrained_gpt2(name="gpt2", **config_overrides):
     """下载（已下载过就直接用）OpenAI 的 GPT-2 权重，加载进 GPTModel，返回 eval() 模式的模型。
 
     权重来自 HF 的 openai-community/<name> 的 model.safetensors，放在 models/<name>/。
-    只验证过 "gpt2"（和 HF 的 GPT2LMHeadModel 对比过 logits）；其余三个规模用同一套映射，但还没有逐个对照过。
+    验证过 "gpt2" 和 "gpt2-medium"（和 HF 的 GPT2LMHeadModel 对比 logits、贪心生成和书里逐字相同，见 tests/test_ch05.py）；
+    "gpt2-large"、"gpt2-xl" 用同一套映射，但还没有对照过。
     """
     config = gpt2_config(name, **config_overrides)
     hf_sd = load_file(download_gpt2(name))
