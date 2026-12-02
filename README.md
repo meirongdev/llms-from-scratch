@@ -42,7 +42,8 @@ src/llm_lab/                     自己的实现，读完一章把稳定代码�
   ├── ch03.py                    注意力：SelfAttention、CausalAttention、MultiHeadAttention
   ├── ch04.py                    GPT 模型：LayerNorm、GELU、FeedForward、TransformerBlock、GPTModel、generate_text_simple
   ├── ch05.py                    损失、训练循环、generate（temperature + top-k）、加载 GPT-2 预训练权重
-  └── ch06.py                    分类微调：SMS 数据准备、SpamDataset、换头与冻结、取哪个位置分类、训练循环、classify_review
+  ├── ch06.py                    分类微调：SMS 数据准备、SpamDataset、换头与冻结、取哪个位置分类、训练循环、classify_review
+  └── ch07.py                    指令微调：Alpaca 提示词、InstructionDataset、collate（-100、只对回复算损失）、generate_response、请评委打分
 tests/                           测试：拿自己的实现和 PyTorch/HF 的成熟实现对照
 scripts/check_env.py             环境自检
 data/                            数据集（不进 git）
@@ -141,7 +142,7 @@ def test_gelu_matches_pytorch():
 - [x] Ch04 · 从零实现 GPT 模型（已沉淀为 `llm_lab.ch04`，有对照测试）
 - [x] Ch05 · 在无标注数据上预训练（已沉淀为 `llm_lab.ch05`，有对照测试）
 - [x] Ch06 · 微调做文本分类（已沉淀为 `llm_lab.ch06`，有对照测试）
-- [ ] Ch07 · 微调以遵循指令
+- [x] Ch07 · 微调以遵循指令（已沉淀为 `llm_lab.ch07`，有对照测试）
 - [ ] Appendix D · 训练循环的进阶技巧
 - [ ] Appendix E · 用 LoRA 做参数高效微调
 
@@ -157,5 +158,5 @@ def test_gelu_matches_pytorch():
   params = load_file(download_gpt2("gpt2"))  # 可选 gpt2 / gpt2-medium / gpt2-large / gpt2-xl
   ```
   key 是 HF 命名（`wte.weight`、`h.0.attn.c_attn.weight`…），把它们映射进自己的 `GPTModel` 是 ch05 的练习。
-- **ch07 的评估**用本地 Ollama 跑 Llama 3 给回复打分，需要 `brew install ollama && ollama pull llama3`（可选）。
+- **ch07 的评估**请本地的大模型当评委给回复打分。书里用 Ollama 跑 Llama 3 8B；本仓库用 oMLX（OpenAI 兼容的 MLX 推理服务）跑 Gemma 4 26B-A4B。换评委只要改 `llm_lab.ch07` 的 `JUDGE_URL`、`JUDGE_MODEL`、`JUDGE_OPTIONS`；分数只能和同一个评委打的分比较。
 - 遇到问题先看官方的 [troubleshooting.md](https://github.com/rasbt/LLMs-from-scratch/blob/main/troubleshooting.md)。
