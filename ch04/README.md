@@ -37,6 +37,7 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 ### 补法
 
 - Jay Alammar 的 [The Illustrated GPT-2](https://jalammar.github.io/illustrated-gpt2/)：图解 GPT-2 的结构和生成过程，读完再看 4.5–4.7 会顺很多。
+- [Transformer 几何直觉与残差流](../docs/transformer-geometry-and-residual-stream.md)（3Blue1Brown 第 5–7 集归档）：补充了「残差流（Residual Stream）」心智模型、FFN 作为键值记忆与 AND 门、以及高维空间中的叠加假设（Superposition）。
 - [Appendix A](../appendix-A/README.md) 的 A.4（自动求导，理解 4.4 的梯度对比）和 A.5（`nn.Module`）。
 
 ## 进度

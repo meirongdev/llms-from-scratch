@@ -54,6 +54,7 @@
 
 补充材料：
 
+- [神经网络与优化直觉](../docs/neural-networks-and-optimization.md)（3Blue1Brown Ch1–Ch4 归档）：线性层的「模式匹配 + 阈值」直觉、反向传播投票与 Mini-batch SGD 的原因。
 - PyTorch 官方教程 [Datasets & DataLoaders](https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html)：和 A.6 互补，讲 `Dataset` 的两个必备方法
 - PyTorch 文档 [`torch.nn.Linear`](https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html)：公式写作 `y = xAᵀ + b`，权重形状 `(out_features, in_features)`；步骤 3 用到
 - PyTorch 文档 [`torch.nn.Embedding`](https://docs.pytorch.org/docs/stable/generated/torch.nn.Embedding.html)：ch02 步骤 6 用到

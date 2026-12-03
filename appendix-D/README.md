@@ -49,6 +49,7 @@
 
 ### 补法
 
+- [神经网络与优化直觉](../docs/neural-networks-and-optimization.md)（3Blue1Brown Ch2–Ch3 归档）：损失地形、学习率步长与震荡的几何直觉（对应步骤 2 warmup 实验）。
 - PyTorch 文档 [`clip_grad_norm_`](https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html)、[How to adjust learning rate](https://docs.pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate)。
 - [Appendix A](../appendix-A/README.md) 的 A.7（训练循环）。
 

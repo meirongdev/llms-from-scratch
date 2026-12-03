@@ -45,6 +45,7 @@ ch05 是全书第一次真正**训练**模型，会用到完整的训练循环�
 
 ### 补法
 
+- [交叉熵、压缩与 KL 散度](../docs/cross-entropy-and-compression.md)（3Blue1Brown *But what is Cross-Entropy?* 归档）：从编码长度与信息压缩率理解交叉熵、困惑度与 KL 散度。
 - PyTorch 文档 [`cross_entropy`](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html)：看清它接收什么形状的 logits 和 targets，这是本章最容易出形状错误的地方。
 - [Appendix A](../appendix-A/README.md) 的 A.4（自动求导）、A.7（训练循环）、A.8（保存与加载模型）。
 - Andrej Karpathy 的 [Zero to Hero](https://karpathy.ai/zero-to-hero.html)：看他怎么写训练循环、怎么采样生成。

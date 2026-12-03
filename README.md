@@ -35,6 +35,7 @@ VS Code：直接打开仓库，notebook 内核选 `.venv/bin/python`。
 
 ```
 ch01/ … ch07/, appendix-A|D|E/   每章的 notebook 和笔记（README.md），与书的目录一一对应
+docs/                            概念与几何直觉补充归档（3Blue1Brown 神经网络系列，见 docs/README.md）
 src/llm_lab/                     自己的实现，读完一章把稳定代码沉淀为 chXX.py
   ├── utils.py                   get_device()、DATA_DIR、MODELS_DIR
   ├── hub.py                     download_gpt2()：下载 GPT-2 safetensors 权重
@@ -103,7 +104,7 @@ def test_gelu_matches_pytorch():
 | 顺序 | 学什么 | 材料 |
 | --- | --- | --- |
 | 0 | Python 基础（已会可跳过） | [Python 官方中文教程](https://docs.python.org/zh-cn/3/tutorial/index.html)，重点看类和函数 |
-| 1 | 神经网络的整体直觉：训练就是调参数让损失变小 | 3Blue1Brown [神经网络系列](https://www.3blue1brown.com/topics/neural-networks) |
+| 1 | 神经网络的整体直觉：训练就是调参数让损失变小 | 3Blue1Brown [神经网络系列](https://www.3blue1brown.com/topics/neural-networks)；配套归档笔记见 [docs/](docs/README.md) |
 | 2 | 向量、点积、矩阵乘法 | 3Blue1Brown [线性代数的本质](https://www.3blue1brown.com/topics/linear-algebra)，看前几集就够 |
 | 3 | 数组和张量的操作 | [NumPy 快速入门](https://numpy.org/doc/stable/user/quickstart.html)；本仓库 [appendix-A](appendix-A/README.md) 的 A.2 |
 | 4 | 自动求导、`nn.Module`、训练循环 | appendix-A 的 A.4、A.5、A.7；[PyTorch 官方入门教程](https://docs.pytorch.org/tutorials/beginner/basics/intro.html) |

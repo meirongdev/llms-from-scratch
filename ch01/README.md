@@ -24,7 +24,7 @@
 
 ### 补法
 
-- 3Blue1Brown 的[神经网络系列](https://www.3blue1brown.com/topics/neural-networks)：用动画讲神经网络怎么学习，没有代码，适合先建立直觉。
+- 3Blue1Brown 的[神经网络系列](https://www.3blue1brown.com/topics/neural-networks)：用动画讲神经网络怎么学习，没有代码，适合先建立直觉；配套文字归档见 [docs/README.md](../docs/README.md) 与 [神经网络与优化直觉](../docs/neural-networks-and-optimization.md)。
 - 读完后检验自己：能不能用自己的话回答 ① GPT 是什么、为什么叫「自回归」；② 预训练和微调有什么区别；③ Transformer 里的「注意力」是用来解决什么问题的。
 
 ## 笔记

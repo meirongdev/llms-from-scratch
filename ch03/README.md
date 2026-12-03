@@ -107,7 +107,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 3. **配套材料**：
    - Jay Alammar 的 [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/)：用图解讲 Q/K/V 和多头注意力，适合读完书里的代码后建立直觉。
    - Andrej Karpathy 的 [Zero to Hero](https://karpathy.ai/zero-to-hero.html) 里《Let's build GPT》的后半段：从零写单头、多头自注意力和因果掩码，和本章内容对应。
-   - 3Blue1Brown 的 [Attention in transformers, step-by-step](https://www.3blue1brown.com/lessons/attention)：用动画讲 Q / K / V、softmax、掩码和多头，是上面几条的可视化版。
+   - 3Blue1Brown 的 [Attention in transformers, step-by-step](https://www.3blue1brown.com/lessons/attention)：用动画讲 Q / K / V、softmax、掩码和多头，是上面几条的可视化版；配套文字归档（含上下文消歧、$W_V + W_{\text{out}}$ 低秩投影与 Cross-Attention 对照）见 [Transformer 几何直觉与残差流](../docs/transformer-geometry-and-residual-stream.md)。
 4. **读 3.5 之前**：再看一遍 ch02 步骤 5 的「最小核心」，确保能说清「一个窗口里的 `L` 个预测任务各自能看到什么」。
 
 ### 必须回头的节点

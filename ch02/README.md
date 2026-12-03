@@ -24,7 +24,7 @@
 | 步骤 5：`x` 为什么是 `(8, 4)`，`torch.stack` 在做什么 | 张量与形状 | [Appendix A](../appendix-A/README.md) 的 A.2 Understanding tensors |
 | 步骤 5：`Dataset` 和 `DataLoader` 各管什么 | PyTorch 数据加载 | Appendix A 的 A.6；PyTorch 官方教程 [Datasets & DataLoaders](https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html) |
 | 步骤 5：`y` 比 `x` 错开一位（`y[j]` 是 `x[j]` 的下一个 token），一个窗口是 `L` 个任务；随机采样 vs 顺序分区 | 语言模型的训练目标 | d2l 中文教程 [语言模型和数据集](https://zh.d2l.ai/chapter_recurrent-neural-networks/language-models-and-dataset.html)，其中 8.3.4「读取长序列数据」讲随机采样和顺序分区 |
-| 步骤 6：embedding 为什么等于取行、等于 one-hot 乘矩阵 | 矩阵乘法 | 3Blue1Brown [神经网络系列](https://www.3blue1brown.com/topics/neural-networks)，后面讲 GPT / Transformer 的几章有 token 与 embedding 的可视化（具体章节以站内目录为准） |
+| 步骤 6：embedding 为什么等于取行、等于 one-hot 乘矩阵 | 矩阵乘法 | 3Blue1Brown [神经网络系列](https://www.3blue1brown.com/topics/neural-networks) 第 5 集 *Transformers, the tech behind LLMs*（有 token 与高维语义空间的可视化）；文字归档见 [Transformer 几何直觉与残差流](../docs/transformer-geometry-and-residual-stream.md) |
 | 步骤 6：词向量「相近」是什么意思 | 向量相似度的直觉 | Jay Alammar [The Illustrated Word2vec](https://jalammar.github.io/illustrated-word2vec/) |
 | 步骤 6.4：只有出现过的行有梯度 | 反向传播 | Appendix A 的 A.4 Automatic differentiation made easy |
 | 步骤 6：`nn.Embedding` 的参数和用法 | 官方文档 | [`torch.nn.Embedding`](https://docs.pytorch.org/docs/stable/generated/torch.nn.Embedding.html) |
