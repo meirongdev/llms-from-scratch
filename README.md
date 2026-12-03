@@ -137,6 +137,8 @@ def test_gelu_matches_pytorch():
 
 ## 进度
 
+剩下要做的事见 [TODO.md](TODO.md)；学过的知识点和它们之间的关系见 [KNOWLEDGE_MAP.md](KNOWLEDGE_MAP.md)。
+
 - [x] Appendix A · PyTorch 入门（不熟 PyTorch 的话建议先读；用 PyTorch 2.15 的新写法重做，已沉淀为 `llm_lab.appendix_a`，有对照测试）
 - [ ] Ch01 · 理解大语言模型
 - [x] Ch02 · 处理文本数据（已沉淀为 `llm_lab.ch02`，有对照测试）

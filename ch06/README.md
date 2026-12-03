@@ -25,7 +25,7 @@ GPT-2 权重：`llm_lab.download_gpt2(...)` 下载 safetensors 到 `models/`，�
 | 类别 | 内容 |
 | --- | --- |
 | 概念 | 微调 vs 预训练；分类微调就是把输出层从「词表大小」换成「类别数」，只训练一小部分参数；为什么用**最后一个 token** 的输出做分类（因果注意力下，只有最后一个位置看过整个序列）；填充（padding）与 `<\|endoftext\|>` 作填充 token |
-| PyTorch / 工具 | pandas 读 CSV、DataFrame 基本操作（本章用它平衡数据集）；自定义 `Dataset`（编码后填充到等长）；`nn.Linear` 替换输出层；`requires_grad=False` 冻结参数；`logits[:, -1, :]` 取最后位置 |
+| PyTorch / 工具 | pandas 读 CSV、DataFrame 基本操作（本章用它平衡数据集）；自定义 `Dataset`（编码后填充到等长）；`nn.Linear` 替换输出层；`requires_grad=False` 冻结参数（说明见 [appendix-E/freezing.md](../appendix-E/freezing.md)）；`logits[:, -1, :]` 取最后位置 |
 | 数学 | 分类损失（交叉熵，和 ch05 一样）；准确率 |
 
 ### 来自前面章节的什么
