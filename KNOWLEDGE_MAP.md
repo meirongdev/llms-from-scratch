@@ -10,42 +10,42 @@
 
 ## 1. 训练的整体流程
 
-这本书的主线：**先让模型学会「预测下一个 token」（预训练），再用少量带标签的数据把它改造成有用的工具（微调）。** 分三个阶段，附录 A 的 PyTorch 基础贯穿始终。
+这本书的主线：**先让模型学会「预测下一个 token」（预训练，pretraining），再用少量带标签（labeled）的数据把它改造成有用的工具（微调，fine-tuning）。** 分三个阶段，附录 A 的 PyTorch 基础贯穿始终。
 
 | 阶段 | 章节 | 做什么 | 得到什么 |
 | --- | --- | --- | --- |
-| 1 · 搭建模型 | ch02 ~ ch04 | 文本变 token；注意力；GPT 架构 | 能生成文字的模型，但参数是随机的，输出是乱码 |
-| 2 · 预训练 | ch05、附录 D | 在每个位置预测下一个 token；加载 OpenAI 的 GPT-2 权重 | 会续写文本的基础模型 |
-| 3 · 微调 | ch06、ch07、附录 E | 用少量带标签的数据继续训练 | 分类器、按指令作答的助手 |
+| 1 · 搭建模型 | ch02 ~ ch04 | 文本变 token（tokenization）；注意力（attention）；GPT 架构（architecture） | 能生成文字的模型，但参数（parameters）是随机的，输出是乱码 |
+| 2 · 预训练（pretraining） | ch05、附录 D | 在每个位置预测下一个 token（next-token prediction）；加载 OpenAI 的 GPT-2 权重（weights） | 会续写文本的基础模型（base model） |
+| 3 · 微调（fine-tuning） | ch06、ch07、附录 E | 用少量带标签的数据继续训练 | 分类器（classifier）、按指令作答的助手 |
 
-### 所有阶段共用的「一步训练」
+### 所有阶段共用的「一步训练」（training step）
 
-三个阶段的训练循环是同一个，每一步做这几件事：
+三个阶段的训练循环（training loop）是同一个，每一步做这几件事：
 
-1. **取一批数据**：输入的 token，以及希望模型给出的答案（目标）；
-2. **前向**：模型对每个位置输出一组分数（logits）；
-3. **损失**：用交叉熵衡量分数和目标差多远；
-4. **反向**：先 `optimizer.zero_grad()` 清掉上一步的梯度（梯度默认累加），再 `loss.backward()` 算出每个参数该往哪个方向调；
-5. **更新**：`optimizer.step()`（AdamW）按梯度调整参数。
+1. **取一批数据（batch）**：输入（input）的 token，以及希望模型给出的答案（目标，target）；
+2. **前向（forward pass）**：模型对每个位置输出一组分数（logits）；
+3. **损失（loss）**：用交叉熵（cross-entropy）衡量分数和目标差多远；
+4. **反向（backward pass）**：先 `optimizer.zero_grad()` 清掉上一步的梯度（gradient）——梯度默认是累加（accumulate）的——再 `loss.backward()` 用反向传播（backpropagation）算出每个参数（parameter）该往哪个方向调；
+5. **更新（update）**：`optimizer.step()` 让优化器（optimizer，这里是 AdamW）按梯度调整参数。
 
-反复执行，每隔一段时间在验证集上算一次损失。仓库里的几个版本：
+反复执行，每隔一段时间在验证集（validation set）上算一次损失。仓库里的几个版本：
 
 - `ch05.train_model_simple`：最基本的循环，ch07 直接用它；
-- `ch06.train_classifier_simple`：数样本而不是数 token，每个 epoch 结束算准确率；
-- `appendix_d.train_model`：加上学习率 warmup、余弦衰减、梯度裁剪。
+- `ch06.train_classifier_simple`：数样本（example）而不是数 token，每个 epoch 结束算准确率（accuracy）；
+- `appendix_d.train_model`：加上学习率（learning rate）warmup、余弦衰减（cosine decay）、梯度裁剪（gradient clipping）。
 
 ### 阶段 1：搭建模型（ch02 ~ ch04）
 
-- **文本变数字**（ch02）：用 BPE 分词器把文本切成 token，转成编号。训练样本用滑动窗口截取，目标是输入整体错开一位，所以每个位置都在练习「猜下一个 token」。
-- **注意力**（ch03）：每个 token 根据前文的其他 token 更新自己的表示。因果掩码保证它只能看前面，不能偷看后面。
-- **GPT 架构**（ch04）：词嵌入 + 位置嵌入，经过 12 个 Transformer 块（多头注意力、前馈网络、LayerNorm、残差连接），最后由输出层给出词表里 50,257 个 token 各自的分数。
+- **文本变数字**（ch02）：用 BPE 分词器（tokenizer）把文本切成 token，转成编号（token ID）。训练样本用滑动窗口（sliding window）截取，目标是输入整体错开一位，所以每个位置都在练习「猜下一个 token」。
+- **注意力（attention）**（ch03）：每个 token 根据前文的其他 token 更新自己的表示（representation）。因果掩码（causal mask）保证它只能看前面，不能偷看后面。
+- **GPT 架构**（ch04）：词嵌入（token embedding）+ 位置嵌入（positional embedding），经过 12 个 Transformer 块（Transformer block），每块里有多头注意力（multi-head attention）、前馈网络（feed-forward network）、LayerNorm 和残差连接（residual connection）；最后由输出层（output layer）给出词表（vocabulary）里 50,257 个 token 各自的分数。
 
 ### 阶段 2：预训练（ch05、附录 D）
 
-- **目标**：在每个位置预测下一个 token，损失是交叉熵。
-- **书里没有真的预训练**：只在一篇短篇小说（the-verdict，约 5,000 个 token）上从零训练，演示训练循环能跑通。模型很快把训练集背了下来，验证损失却降不下去。真正的预训练要海量文本和大量算力，所以书里接着**加载 OpenAI 训练好的 GPT-2 权重**，作为后面微调的起点。
-- **生成**：用 temperature、top-k 控制输出的随机程度。
-- **附录 D**：给训练循环加上学习率 warmup、余弦衰减、梯度裁剪，让训练更稳；checkpoint 让训练可以中断后接着跑。
+- **目标**：在每个位置预测下一个 token，损失是交叉熵（cross-entropy）。
+- **书里没有真的预训练**：只在一篇短篇小说（the-verdict，约 5,000 个 token）上从零训练（train from scratch），演示训练循环能跑通。模型很快把训练集（training set）背了下来，也就是过拟合（overfitting），验证损失（validation loss）却降不下去。真正的预训练要海量文本和大量算力（compute），所以书里接着**加载 OpenAI 训练好的 GPT-2 权重（pretrained weights）**，作为后面微调的起点。
+- **生成（generation）**：用 temperature、top-k 控制输出的随机程度。
+- **附录 D**：给训练循环加上学习率 warmup、余弦衰减（cosine decay）、梯度裁剪（gradient clipping），让训练更稳；checkpoint 让训练可以中断后接着跑（resume）。
 
 ### 阶段 3：微调（ch06、ch07、附录 E）
 
@@ -53,14 +53,14 @@
 
 | | 数据 | 目标 | 训练哪些参数 | 输出 |
 | --- | --- | --- | --- | --- |
-| 预训练（ch05） | 大量无标注文本 | 每个位置的下一个 token | 全部 | 50,257 个 token 的分数 |
-| 分类微调（ch06） | 带标签的短信 | spam / ham，只看最后一个位置 | 最后一块、`final_norm` 和新的分类头，其余冻结 | 2 个类别的分数 |
-| 指令微调（ch07） | 指令和回复，套上固定的提示模板 | 下一个 token；填充的位置（第一个结束符除外）标成 `-100`，不算损失 | 全部 | 50,257 个 token 的分数 |
+| 预训练（pretraining，ch05） | 大量无标注文本（unlabeled text） | 每个位置的下一个 token | 全部 | 50,257 个 token 的分数 |
+| 分类微调（classification fine-tuning，ch06） | 带标签的短信 | spam / ham，只看最后一个位置 | 最后一块（last block）、`final_norm` 和新的分类头（classification head），其余冻结（frozen） | 2 个类别（class）的分数 |
+| 指令微调（instruction fine-tuning，ch07） | 指令（instruction）和回复（response），套上固定的提示模板（prompt template） | 下一个 token；填充（padding）的位置除第一个结束符（end-of-text）外都标成 `-100`，不算损失 | 全部 | 50,257 个 token 的分数 |
 | LoRA（附录 E） | 同 ch06 | 同 ch06 | 只训练新加的小矩阵 A、B（约 2%），其余冻结 | 2 个类别的分数 |
 
-- **分类微调**：把输出层从 50,257 个 token 换成 2 个类别，模型变成一个专门的分类器，用准确率评估。
-- **指令微调**：模型学会按「指令 → 回复」的格式作答。输出是自由文本，没法用准确率衡量，所以请另一个更大的模型当评委打分。
-- **LoRA**：预训练权重全部冻结，只为每个线性层学一个低秩的修正量 ΔW = A·B。省下的是梯度和优化器状态的内存，保存的文件也小得多；计算量省得不多，见 [冻结参数是什么意思](appendix-E/freezing.md)。
+- **分类微调**：把输出层从 50,257 个 token 换成 2 个类别，模型变成一个专门的分类器（classifier），用准确率（accuracy）评估。
+- **指令微调**：模型学会按「指令 → 回复」的格式作答。输出是自由文本，没法用准确率衡量，所以请另一个更大的模型当评委（LLM-as-a-judge）打分。
+- **LoRA（Low-Rank Adaptation，低秩适配）**：预训练权重全部冻结（freeze），只为每个线性层（linear layer）学一个低秩（low-rank）的修正量 ΔW = A·B。省下的是梯度和优化器状态（optimizer state）的内存，保存的文件也小得多；计算量省得不多，见 [冻结参数是什么意思](appendix-E/freezing.md)。
 
 ## 2. 章节全景
 
@@ -73,15 +73,15 @@ flowchart LR
   classDef todo fill:#f1f3f5,stroke:#adb5bd,color:#868e96,stroke-dasharray: 5 3
 
   CH01["ch01 · LLM 是什么<br/>（概念）"]
-  APA["附录 A · PyTorch 基础<br/>张量、自动求导、训练循环"]
-  CH02["ch02 · 文本数据<br/>分词、BPE、embedding"]
-  CH03["ch03 · 注意力<br/>Q/K/V、因果掩码、多头"]
-  CH04["ch04 · GPT 模型<br/>LayerNorm、残差、Transformer 块"]
-  CH05["ch05 · 预训练<br/>交叉熵、训练循环、解码、加载 GPT-2"]
-  APD["附录 D · 训练技巧<br/>warmup、余弦、裁剪、checkpoint"]
-  CH06["ch06 · 分类微调<br/>换头、冻结、准确率"]
-  CH07["ch07 · 指令微调<br/>提示模板、-100、LLM 评委"]
-  APE["附录 E · LoRA<br/>低秩更新、只训练 A、B"]
+  APA["附录 A · PyTorch 基础<br/>张量（tensor）、自动求导（autograd）<br/>训练循环（training loop）"]
+  CH02["ch02 · 文本数据<br/>分词（tokenization）、BPE<br/>嵌入（embedding）"]
+  CH03["ch03 · 注意力（attention）<br/>Q/K/V、因果掩码（causal mask）<br/>多头（multi-head）"]
+  CH04["ch04 · GPT 模型<br/>LayerNorm、残差（residual）<br/>Transformer 块（block）"]
+  CH05["ch05 · 预训练（pretraining）<br/>交叉熵（cross-entropy）、训练循环<br/>解码（decoding）、加载 GPT-2"]
+  APD["附录 D · 训练技巧<br/>warmup、余弦衰减（cosine decay）<br/>梯度裁剪（clipping）、checkpoint"]
+  CH06["ch06 · 分类微调<br/>（classification fine-tuning）<br/>换头（new head）、冻结（freeze）<br/>准确率（accuracy）"]
+  CH07["ch07 · 指令微调<br/>（instruction fine-tuning）<br/>提示模板（prompt template）、-100<br/>LLM 评委（LLM-as-a-judge）"]
+  APE["附录 E · LoRA<br/>低秩更新（low-rank update）<br/>只训练 A、B"]
   BONUS["bonus · 更进一步<br/>KV cache、FlashAttention、DPO……"]
 
   CH01 -.-> CH02
@@ -111,55 +111,55 @@ flowchart TB
 
   subgraph PA["附录 A · PyTorch 基础"]
     direction LR
-    a1["张量：形状、dtype、设备"] --> a2["计算图与自动求导"] --> a3["nn.Module、参数初始化"] --> a4["Dataset / DataLoader"] --> a5["训练循环、保存加载"] --> a6["MPS、bf16、torch.compile"] --> a7["多进程训练 DDP"]
+    a1["张量（tensor）<br/>形状（shape）、dtype<br/>设备（device）"] --> a2["计算图（computational graph）<br/>自动求导（autograd）"] --> a3["nn.Module、线性层（linear layer）<br/>参数初始化（initialization）"] --> a4["Dataset / DataLoader"] --> a5["训练循环（training loop）<br/>保存加载（save / load）"] --> a6["MPS、bf16、torch.compile"] --> a7["多进程训练<br/>（DistributedDataParallel，DDP）"]
   end
 
   subgraph C2["ch02 · 文本数据"]
     direction LR
-    b1["分词、词表"] --> b2["特殊 token：endoftext"] --> b3["BPE（tiktoken）"] --> b4["滑动窗口：目标 = 输入错一位"] --> b5["token embedding + 位置 embedding"]
+    b1["分词（tokenization）<br/>词表（vocabulary）"] --> b2["特殊 token（special token）<br/>endoftext"] --> b3["BPE（byte pair encoding）<br/>tiktoken"] --> b4["滑动窗口（sliding window）<br/>目标 = 输入错一位"] --> b5["词嵌入（token embedding）<br/>+ 位置嵌入（positional embedding）"]
   end
 
-  subgraph C3["ch03 · 注意力"]
+  subgraph C3["ch03 · 注意力（attention）"]
     direction LR
-    c1["简化自注意力：点积、softmax、加权和"] --> c2["Q / K / V、缩放点积"] --> c3["因果掩码 + dropout"] --> c4["多头注意力"]
+    c1["简化自注意力（self-attention）<br/>点积（dot product）、softmax<br/>加权和（weighted sum）"] --> c2["Q / K / V（query / key / value）<br/>缩放点积（scaled dot-product）"] --> c3["因果掩码（causal mask）<br/>+ dropout"] --> c4["多头注意力<br/>（multi-head attention）"]
   end
 
   subgraph C4["ch04 · GPT 模型"]
     direction LR
-    d1["LayerNorm"] --> d4["Transformer 块"]
-    d2["GELU + 前馈网络"] --> d4
-    d3["残差连接（Pre-LN）"] --> d4
-    d4 --> d5["GPTModel、参数量"] --> d6["自回归生成（贪心）"]
+    d1["LayerNorm"] --> d4["Transformer 块<br/>（Transformer block）"]
+    d2["GELU + 前馈网络<br/>（feed-forward network）"] --> d4
+    d3["残差连接（residual connection）<br/>Pre-LN"] --> d4
+    d4 --> d5["GPTModel<br/>参数量（parameter count）"] --> d6["自回归生成（autoregressive generation）<br/>贪心解码（greedy decoding）"]
   end
 
-  subgraph C5["ch05 · 预训练"]
+  subgraph C5["ch05 · 预训练（pretraining）"]
     direction LR
-    e1["交叉熵、困惑度"] --> e2["训练 / 验证损失、过拟合"] --> e3["训练循环"]
-    e4["解码：temperature、top-k"]
-    e5["加载 GPT-2 权重（safetensors）"]
+    e1["交叉熵（cross-entropy）<br/>困惑度（perplexity）"] --> e2["训练 / 验证损失（training / validation loss）<br/>过拟合（overfitting）"] --> e3["训练循环（training loop）"]
+    e4["解码（decoding）<br/>temperature、top-k"]
+    e5["加载 GPT-2 权重（pretrained weights）<br/>safetensors"]
   end
 
   subgraph AD["附录 D · 训练技巧"]
     direction LR
-    f1["学习率 warmup（AdamW 第一步）"] --> f2["余弦衰减（lr_scheduler）"] --> f3["梯度裁剪（L2 范数）"] --> f4["checkpoint 与恢复训练"]
-    f5["MPS 训练不确定（词嵌入反向）"]
+    f1["学习率（learning rate）warmup<br/>AdamW 第一步"] --> f2["余弦衰减（cosine decay）<br/>lr_scheduler"] --> f3["梯度裁剪（gradient clipping）<br/>L2 范数（L2 norm）"] --> f4["checkpoint<br/>恢复训练（resume）"]
+    f5["MPS 训练不确定（nondeterministic）<br/>词嵌入的反向传播"]
   end
 
-  subgraph C6["ch06 · 分类微调"]
+  subgraph C6["ch06 · 分类微调（classification fine-tuning）"]
     direction LR
-    g1["数据平衡、填充"] --> g2["换分类头"] --> g3["冻结参数"] --> g4["取哪个位置的输出"] --> g5["准确率、训练范围对比"]
+    g1["数据平衡（balancing）<br/>填充（padding）"] --> g2["换分类头<br/>（classification head）"] --> g3["冻结参数（freeze）"] --> g4["取哪个位置的输出"] --> g5["准确率（accuracy）<br/>训练范围对比"]
   end
 
-  subgraph C7["ch07 · 指令微调"]
+  subgraph C7["ch07 · 指令微调（instruction fine-tuning）"]
     direction LR
-    h1["提示模板（Alpaca）"] --> h2["collate：按批填充、-100"] --> h3["只对回复算损失"]
-    h4["生成回复、什么时候停"] --> h5["LLM 当评委"]
+    h1["提示模板（prompt template）<br/>Alpaca"] --> h2["collate：按批填充（padding）<br/>-100"] --> h3["只对回复（response）<br/>算损失"]
+    h4["生成回复<br/>什么时候停"] --> h5["LLM 当评委<br/>（LLM-as-a-judge）"]
   end
 
-  subgraph AE["附录 E · LoRA"]
+  subgraph AE["附录 E · LoRA（Low-Rank Adaptation）"]
     direction LR
-    i1["低秩假设：ΔW 的奇异值"] --> i2["LoRALayer：B = 0、初始化、缩放"] --> i3["替换线性层 + 冻结"] --> i4["和 PEFT 对照"]
-    i3 --> i5["LoRA 训练、和 ch06 对比"] --> i6["合并、只存 adapter"]
+    i1["低秩（low-rank）假设<br/>ΔW 的奇异值（singular values）"] --> i2["LoRALayer：B = 0<br/>初始化（initialization）<br/>缩放（scaling）"] --> i3["替换线性层（linear layer）<br/>+ 冻结（freeze）"] --> i4["和 PEFT 对照"]
+    i3 --> i5["LoRA 训练<br/>和 ch06 对比"] --> i6["合并（merge）<br/>只存 adapter"]
   end
 
   subgraph BX["还没学"]
@@ -168,7 +168,7 @@ flowchart TB
     k1["KV cache"]
     k2["FlashAttention（SDPA）"]
     k3["更大数据上预训练"]
-    k4["DPO 偏好微调"]
+    k4["DPO 偏好微调<br/>（preference tuning）"]
   end
 
   PA -->|"DataLoader"| C2
@@ -194,109 +194,109 @@ flowchart TB
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 张量：形状、dtype、设备；3 维以上转置用 `.mT` | 附录 A · 1 | — | ✅ | ch03 多头注意力的形状变换 |
-| 计算图与自动求导；`.backward()` 会累加梯度 | 附录 A · 2 | — | ✅ | 冻结参数就是 `requires_grad=False`（ch06、附录 E） |
-| `nn.Module`、参数个数、默认初始化 | 附录 A · 3 | `appendix_a.NeuralNetwork` | ✅ | 附录 E 步骤 2：`kaiming_uniform_` 把第 1 维当 fan_in |
-| `Dataset` / `DataLoader`；遍历一次就用掉全局随机数 | 附录 A · 4 | `appendix_a.ToyDataset`、`toy_data` | ✅ | ch02 的滑动窗口数据集；附录 D 的 checkpoint 要存随机数状态 |
-| 训练循环、准确率；保存加载（`weights_only`、safetensors） | 附录 A · 5 | `appendix_a.compute_accuracy` | ✅ | ch05 保存加载；附录 D checkpoint |
-| MPS；GPU 异步、计时要同步；bf16 `autocast`、`torch.compile` | 附录 A · 6 | — | ✅ | bonus：训练提速 |
-| 多进程训练（DDP）：各进程算梯度、求平均 | 附录 A · 7 | — | ✅ | CUDA 分支没验证过（TODO） |
+| 张量（tensor）：形状（shape）、dtype、设备（device）；3 维以上转置（transpose）用 `.mT` | 附录 A · 1 | — | ✅ | ch03 多头注意力的形状变换 |
+| 计算图（computational graph）与自动求导（autograd）；`.backward()` 会累加（accumulate）梯度（gradient） | 附录 A · 2 | — | ✅ | 冻结参数（freeze）就是 `requires_grad=False`（ch06、附录 E） |
+| `nn.Module`；线性层（linear layer）`y = x @ W.T + b`，为什么 `x` 在前；参数个数、默认初始化（default initialization） | 附录 A · 3 | `appendix_a.NeuralNetwork` | ✅ | 附录 E 步骤 2：`kaiming_uniform_` 把第 1 维当 fan_in |
+| `Dataset` / `DataLoader`；遍历一次就用掉全局随机数（global RNG） | 附录 A · 4 | `appendix_a.ToyDataset`、`toy_data` | ✅ | ch02 的滑动窗口数据集；附录 D 的 checkpoint 要存随机数状态（RNG state） |
+| 训练循环（training loop）、准确率（accuracy）；保存和加载（save / load）：`weights_only`、safetensors | 附录 A · 5 | `appendix_a.compute_accuracy` | ✅ | ch05 保存加载；附录 D checkpoint |
+| MPS；GPU 异步（asynchronous）、计时要同步（synchronize）；bf16 `autocast`、`torch.compile` | 附录 A · 6 | — | ✅ | bonus：训练提速 |
+| 多进程训练（DistributedDataParallel，DDP）：各进程算梯度、求平均（all-reduce） | 附录 A · 7 | — | ✅ | CUDA 分支没验证过（TODO） |
 
 ### ch02 · 文本数据
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 分词、词表、encode / decode | ch02 · 1、2 | — | ✅ | |
-| 特殊 token：`<\|endoftext\|>`、未知词 | ch02 · 3 | — | ✅ | ch06 用它填充；ch07 用它当结束符 |
-| BPE（`tiktoken`） | ch02 · 4 | — | ✅ | bonus：从零实现 BPE |
-| 滑动窗口：目标 = 输入错一位 | ch02 · 5 | `ch02.GPTDatasetV1`、`create_dataloader_v1` | ✅ | ch05 的交叉熵就是「预测下一个 token」 |
-| token embedding + 位置 embedding | ch02 · 6 | `ch04.GPTModel` 里 | ✅ | 注意力的输入 |
+| 分词（tokenization）、词表（vocabulary）、encode / decode | ch02 · 1、2 | — | ✅ | |
+| 特殊 token（special token）：`<\|endoftext\|>`、未知词（unknown token） | ch02 · 3 | — | ✅ | ch06 用它填充（padding）；ch07 用它当结束符（end-of-text） |
+| BPE（byte pair encoding，`tiktoken`） | ch02 · 4 | — | ✅ | bonus：从零实现 BPE |
+| 滑动窗口（sliding window）：目标 = 输入错一位 | ch02 · 5 | `ch02.GPTDatasetV1`、`create_dataloader_v1` | ✅ | ch05 的交叉熵就是「预测下一个 token」 |
+| 词嵌入（token embedding）+ 位置嵌入（positional embedding） | ch02 · 6 | `ch04.GPTModel` 里 | ✅ | 注意力的输入 |
 
-### ch03 · 注意力
+### ch03 · 注意力（attention）
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 简化自注意力：点积、softmax、加权和 | ch03 · 1、2 | — | ✅ | |
-| Q / K / V、缩放点积 | ch03 · 3、4 | `ch03.SelfAttention` | ✅ | |
-| 因果掩码 + dropout | ch03 · 5 | `ch03.CausalAttention` | ✅ | ch04 自回归生成：每个位置只看前文 |
-| 多头注意力 | ch03 · 6 | `ch03.MultiHeadAttention` | ✅ | bonus：FlashAttention（`scaled_dot_product_attention`） |
+| 简化自注意力（self-attention）：点积（dot product）、softmax、加权和（weighted sum） | ch03 · 1、2 | — | ✅ | |
+| Q / K / V（query / key / value）、缩放点积（scaled dot-product） | ch03 · 3、4 | `ch03.SelfAttention` | ✅ | |
+| 因果掩码（causal mask）+ dropout | ch03 · 5 | `ch03.CausalAttention` | ✅ | ch04 自回归生成：每个位置只看前文 |
+| 多头注意力（multi-head attention） | ch03 · 6 | `ch03.MultiHeadAttention` | ✅ | bonus：FlashAttention（`scaled_dot_product_attention`） |
 
 ### ch04 · GPT 模型
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 整体架构、配置、形状 | ch04 · 1 | `ch04.GPT_CONFIG_124M` | ✅ | |
+| 整体架构（architecture）、配置（config）、形状（shape） | ch04 · 1 | `ch04.GPT_CONFIG_124M` | ✅ | |
 | LayerNorm | ch04 · 2 | `ch04.LayerNorm` | ✅ | |
-| GELU、前馈网络 | ch04 · 3 | `ch04.GELU`、`FeedForward` | ✅ | |
-| 残差连接；捷径管梯度不消失，LayerNorm 管尺度（Pre-LN） | ch04 · 4 | — | ✅ | |
-| Transformer 块 | ch04 · 5 | `ch04.TransformerBlock` | ✅ | |
-| `GPTModel`、参数量 | ch04 · 6 | `ch04.GPTModel` | ✅ | ch05 加载 GPT-2 权重 |
-| 自回归生成（贪心） | ch04 · 6 | `ch04.generate_text_simple` | ✅ | bonus：KV cache |
+| GELU、前馈网络（feed-forward network） | ch04 · 3 | `ch04.GELU`、`FeedForward` | ✅ | |
+| 残差连接（residual connection）；捷径（shortcut）防止梯度消失（vanishing gradient），LayerNorm 管尺度（scale）；Pre-LN | ch04 · 4 | — | ✅ | |
+| Transformer 块（Transformer block） | ch04 · 5 | `ch04.TransformerBlock` | ✅ | |
+| `GPTModel`、参数量（parameter count） | ch04 · 6 | `ch04.GPTModel` | ✅ | ch05 加载 GPT-2 权重 |
+| 自回归生成（autoregressive generation）、贪心解码（greedy decoding） | ch04 · 6 | `ch04.generate_text_simple` | ✅ | bonus：KV cache |
 
-### ch05 · 预训练
+### ch05 · 预训练（pretraining）
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 交叉熵、困惑度 | ch05 · 1 | `ch05.calc_loss_batch` | ✅ | ch06 分类损失；ch07 `ignore_index=-100` |
-| 训练集、验证集的损失；过拟合 | ch05 · 2 | `ch05.calc_loss_loader`、`evaluate_model` | ✅ | |
-| 训练循环 | ch05 · 3 | `ch05.train_model_simple` | ✅ | 附录 D 改进它；ch07 直接用它 |
-| 解码：temperature、top-k | ch05 · 4 | `ch05.generate` | ✅ | ch07 生成回复 |
-| 保存和加载模型 | ch05 · 5 | — | ✅ | |
-| 加载 OpenAI 的 GPT-2 权重（safetensors，HF 名字映射） | ch05 · 6 | `ch05.load_pretrained_gpt2`、`convert_gpt2_state_dict` | ✅ | ch06、ch07、附录 E 的起点；large / xl 还没对照（TODO） |
+| 交叉熵（cross-entropy）、困惑度（perplexity） | ch05 · 1 | `ch05.calc_loss_batch` | ✅ | ch06 分类损失；ch07 `ignore_index=-100` |
+| 训练集（training set）、验证集（validation set）的损失；过拟合（overfitting） | ch05 · 2 | `ch05.calc_loss_loader`、`evaluate_model` | ✅ | |
+| 训练循环（training loop） | ch05 · 3 | `ch05.train_model_simple` | ✅ | 附录 D 改进它；ch07 直接用它 |
+| 解码（decoding）：temperature、top-k | ch05 · 4 | `ch05.generate` | ✅ | ch07 生成回复 |
+| 保存和加载模型（save / load） | ch05 · 5 | — | ✅ | |
+| 加载 OpenAI 的 GPT-2 权重（pretrained weights）：safetensors、HF 参数名映射（key mapping） | ch05 · 6 | `ch05.load_pretrained_gpt2`、`convert_gpt2_state_dict` | ✅ | ch06、ch07、附录 E 的起点；large / xl 还没对照（TODO） |
 
 ### 附录 D · 训练技巧
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 学习率 warmup；AdamW 第一步每个参数都移动约一个学习率 | 附录 D · 2 | `appendix_d.make_warmup_cosine` | ✅ | 附录 E 步骤 2：LoRA 的 B 第一步也是这样 |
-| 余弦衰减；调度器在当前学习率上按比例递推 | 附录 D · 3 | `appendix_d.warmup_cosine_lr`、`make_warmup_cosine` | ✅ | checkpoint 要存调度器，而且顺序要对 |
-| 梯度裁剪（L2 范数） | 附录 D · 4 | `appendix_d.train_model`、`find_highest_gradient` | ✅ | |
+| 学习率（learning rate）warmup；AdamW 第一步每个参数都移动约一个学习率 | 附录 D · 2 | `appendix_d.make_warmup_cosine` | ✅ | 附录 E 步骤 2：LoRA 的 B 第一步也是这样 |
+| 余弦衰减（cosine decay）；调度器（scheduler）在当前学习率上按比例递推 | 附录 D · 3 | `appendix_d.warmup_cosine_lr`、`make_warmup_cosine` | ✅ | checkpoint 要存调度器，而且顺序要对 |
+| 梯度裁剪（gradient clipping），按 L2 范数（L2 norm） | 附录 D · 4 | `appendix_d.train_model`、`find_highest_gradient` | ✅ | |
 | 改进后的训练函数；和书里只能比走势 | 附录 D · 5 | `appendix_d.train_model` | ✅ | |
-| MPS 上训练不确定（词嵌入的反向传播没有确定性实现） | 附录 D · 5 | — | ✅ | 解释了 ch06 全量微调每次结果不同 |
-| checkpoint 与恢复训练：模型、优化器、调度器、随机数、进度 | 附录 D · 6 | `appendix_d.save_checkpoint`、`load_checkpoint` | ✅ | bonus：在更大数据上长时间训练 |
+| MPS 上训练不确定（nondeterministic）：词嵌入的反向传播（backward）没有确定性（deterministic）实现 | 附录 D · 5 | — | ✅ | 解释了 ch06 全量微调（full fine-tuning）每次结果不同 |
+| checkpoint 与恢复训练（resume）：模型、优化器（optimizer）、调度器（scheduler）、随机数状态（RNG state）、进度 | 附录 D · 6 | `appendix_d.save_checkpoint`、`load_checkpoint` | ✅ | bonus：在更大数据上长时间训练 |
 
-### ch06 · 分类微调
+### ch06 · 分类微调（classification fine-tuning）
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 分类微调 vs 指令微调；数据平衡、划分 | ch06 · 1 | `ch06.prepare_sms_spam` | ✅ | |
-| 填充到等长 | ch06 · 2 | `ch06.SpamDataset` | ✅ | ch07 改成按批填充 |
-| 换分类头、冻结参数 | ch06 · 3 | `ch06.prepare_for_classification` | ✅ | [冻结参数是什么意思](appendix-E/freezing.md)；附录 E |
-| 分类损失、准确率 | ch06 · 4 | `ch06.calc_accuracy_loader` | ✅ | |
+| 分类微调 vs 指令微调（instruction fine-tuning）；数据平衡（balancing）、划分（train / validation / test split） | ch06 · 1 | `ch06.prepare_sms_spam` | ✅ | |
+| 填充（padding）到等长 | ch06 · 2 | `ch06.SpamDataset` | ✅ | ch07 改成按批填充 |
+| 换分类头（classification head）、冻结参数（freeze） | ch06 · 3 | `ch06.prepare_for_classification` | ✅ | [冻结参数是什么意思](appendix-E/freezing.md)；附录 E |
+| 分类损失（classification loss）、准确率（accuracy） | ch06 · 4 | `ch06.calc_accuracy_loader` | ✅ | |
 | 取哪个位置的输出：最后一个 vs 最后一个真实 token | ch06 · 5 | `ch06.select_logits` | ✅ | |
-| 训练范围对比：只训练头 / 最后一块 / 全部 | ch06 · 5 | `ch06.train_classifier_simple` | ✅ | 附录 E 拿 LoRA 和它们比 |
+| 训练范围对比：只训练头（head）/ 最后一块（last block）/ 全部 | ch06 · 5 | `ch06.train_classifier_simple` | ✅ | 附录 E 拿 LoRA 和它们比 |
 | 只存训练过的参数 | ch06 · 6 | — | ✅ | 附录 E 的 adapter 是同一个思路 |
 
-### ch07 · 指令微调
+### ch07 · 指令微调（instruction fine-tuning）
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 指令数据、提示模板（Alpaca） | ch07 · 1 | `ch07.format_input` | ✅ | |
-| collate：按批填充、目标错位、`-100` | ch07 · 2 | `ch07.InstructionDataset`、`custom_collate_fn` | ✅ | 交叉熵的 `ignore_index` |
-| 只对回复算损失（练习 7.2） | ch07 · 2、4 | `ch07.collate_mask_prompt` | ✅ | bonus：DPO |
+| 指令数据（instruction data）、提示模板（prompt template）：Alpaca 格式 | ch07 · 1 | `ch07.format_input` | ✅ | |
+| collate：按批填充（padding）、目标错位（shifted target）、`-100` | ch07 · 2 | `ch07.InstructionDataset`、`custom_collate_fn` | ✅ | 交叉熵的 `ignore_index` |
+| 只对回复（response）算损失（练习 7.2） | ch07 · 2、4 | `ch07.collate_mask_prompt` | ✅ | bonus：DPO |
 | 用 GPT-2 medium（355M）微调 | ch07 · 3、4 | — | ✅ | |
 | 生成回复；模型不知道什么时候停 | ch07 · 5 | `ch07.generate_response` | ✅ | |
-| 用本地大模型当评委 | ch07 · 6 | `ch07.query_model`、`generate_model_scores` | ✅ | |
+| 用本地大模型当评委（LLM-as-a-judge） | ch07 · 6 | `ch07.query_model`、`generate_model_scores` | ✅ | |
 
-### 附录 E · LoRA
+### 附录 E · LoRA（Low-Rank Adaptation）
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
-| 全量微调的内存账；ΔW 低秩的证据（奇异值） | 附录 E · 1 | — | ✅ | ch06 训练过的模型 |
-| `LoRALayer`：B = 0、A 的初始化、`alpha / r` 和学习率 | 附录 E · 2 | — | ✅ | 附录 D 的 AdamW 第一步 |
-| 冻结参数：省内存、不一定省计算 | [freezing.md](appendix-E/freezing.md) | — | ✅ | ch06 步骤 3 |
-| 替换线性层 + 冻结；和 PEFT 对照（输出逐位相同） | 附录 E · 3 | — | ✅ | ch06 冻结；`set_submodule` |
+| 全量微调（full fine-tuning）的内存账；ΔW 低秩（low-rank）的证据：奇异值（singular values） | 附录 E · 1 | — | ✅ | ch06 训练过的模型 |
+| `LoRALayer`：B = 0、A 的初始化（initialization）、`alpha / r` 和学习率 | 附录 E · 2 | — | ✅ | 附录 D 的 AdamW 第一步 |
+| 冻结参数（freeze）：省内存、不一定省计算 | [freezing.md](appendix-E/freezing.md) | — | ✅ | ch06 步骤 3 |
+| 替换线性层（linear layer）+ 冻结；和 PEFT 对照：输出逐位相同（bitwise identical） | 附录 E · 3 | — | ✅ | ch06 冻结；`set_submodule` |
 | LoRA 训练；和 ch06 的训练范围对比；rank、加在哪些层 | 附录 E · 4、5 | — | ⏳ | |
-| 合并、只存 adapter | 附录 E · 6 | 计划：`appendix_e` | ⏳ | ch06 只存训练过的参数 |
+| 合并（merge）、只存 adapter | 附录 E · 6 | 计划：`appendix_e` | ⏳ | ch06 只存训练过的参数 |
 
 ### 还没学
 
 | 知识点 | 在哪 | 状态 |
 | --- | --- | --- |
-| LLM 的基本概念：自回归、预训练 vs 微调、Transformer 的位置 | [ch01](ch01/README.md) | ⬜ |
+| LLM 的基本概念：自回归（autoregressive）、预训练 vs 微调、Transformer 的位置 | [ch01](ch01/README.md) | ⬜ |
 | KV cache | [bonus：ch04/03_kv-cache](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/03_kv-cache) | ⬜ |
 | FlashAttention（`scaled_dot_product_attention`） | [bonus：ch03/02_bonus_efficient-multihead-attention](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch03/02_bonus_efficient-multihead-attention) | ⬜ |
 | 在更大数据上预训练 | [bonus：ch05/03_bonus_pretraining_on_gutenberg](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/03_bonus_pretraining_on_gutenberg) | ⬜ |
-| DPO 偏好微调 | [bonus：ch07/04_preference-tuning-with-dpo](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch07/04_preference-tuning-with-dpo) | ⬜ |
+| DPO 偏好微调（preference tuning） | [bonus：ch07/04_preference-tuning-with-dpo](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch07/04_preference-tuning-with-dpo) | ⬜ |
 
 更多可选的 bonus 见 [TODO.md](TODO.md) 的最后一节。

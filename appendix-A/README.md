@@ -55,6 +55,7 @@
 补充材料：
 
 - PyTorch 官方教程 [Datasets & DataLoaders](https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html)：和 A.6 互补，讲 `Dataset` 的两个必备方法
+- PyTorch 文档 [`torch.nn.Linear`](https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html)：公式写作 `y = xAᵀ + b`，权重形状 `(out_features, in_features)`；步骤 3 用到
 - PyTorch 文档 [`torch.nn.Embedding`](https://docs.pytorch.org/docs/stable/generated/torch.nn.Embedding.html)：ch02 步骤 6 用到
 - PyTorch 文档 [`torch.accelerator`](https://docs.pytorch.org/docs/stable/accelerator.html)：不分厂家的设备接口
 
@@ -97,7 +98,16 @@
 
 - **写法**：`__init__` 里把层赋给属性，PyTorch 自动登记参数（`parameters()`、`.to()`、`state_dict()` 都靠它）；`forward` 只写前向；调用用 `model(x)`（会执行钩子），不直接调用 `forward`。
 - **参数**：`NeuralNetwork(50, 3)` 共 2213 个 = `(50·30+30) + (30·20+20) + (20·3+3)`；`named_parameters()` 的名字是 `layers.0.weight` 这种「属性名 + `Sequential` 序号 + weight/bias」，也就是 `state_dict()` 的 key。冻结第 1 层（`requires_grad_(False)`）后可训练的剩 683 个（ch06 只训练最后几层就是这样做的）。
-- **`nn.Linear`**：权重 `(输出, 输入)`，计算 `x @ W.T + b`，和手算、`F.linear` 一致。HF 的 GPT-2 用 `Conv1D`，权重存成 `(输入, 输出)`，所以 `llm_lab.ch05` 映射权重时要转置。
+- **线性层（linear layer，`nn.Linear`）**：`y = x @ W.T + b`，和手算、`F.linear` 一致。也叫全连接层（fully connected layer）。
+  - 各个符号：输入（input）`x` 是 `(…, d_in)`；权重（weight）`W` 是 `(d_out, d_in)`，即 `layer.weight`；偏置（bias）`b` 是 `(d_out,)`，即 `layer.bias`；输出（output）`y` 是 `(…, d_out)`。`@` 是矩阵乘法，`.T` 是转置。
+  - 在算什么：每个输出都是 `W` 的一行和 `x` 的点积，再加上偏置，即 `y[j] = Σᵢ x[i]·W[j, i] + b[j]`。参数个数是 `d_in·d_out + d_out`，上面的 2213 个就是这样算的。
+- **为什么 `x` 在前、`W` 要转置**：两种约定，算出来的数相同（`(W x)ᵀ = xᵀ Wᵀ`）。
+  - 教材把向量当列向量（column vector），写成 `y = W x + b`；PyTorch 一个样本占一行，一批是 `(batch, d_in)`，只能右乘一个 `(d_in, d_out)` 的矩阵。
+  - `nn.Linear` 按「一行对应一个输出」存 `W`，所以乘的时候用 `W.T`。
+  - `@` 只在最后一维上乘，所以 `(batch, seq_len, d_in)` 也能直接用：每个 token 的向量各自乘同一个 `W`，位置之间互不影响。
+  - HF 的 GPT-2 用 `Conv1D`，权重存成 `(d_in, d_out)`，算 `x @ W + b`，所以 `llm_lab.ch05` 映射权重时要转置。
+- **为什么叫「线性」，层之间要有激活函数**：不看偏置，线性层就是一个线性映射，两层直接叠起来（`x W₁ᵀ W₂ᵀ`）还是一层。所以层之间要夹非线性的激活函数（activation function）：这一步的 `NeuralNetwork` 用 ReLU，ch04 的前馈网络（`Linear → GELU → Linear`）用 GELU。
+- **后面哪里用到**：GPT-2 small 有 73 个线性层。每个 Transformer 块 6 个（ch03 的 `W_query`、`W_key`、`W_value`、`out_proj`，ch04 前馈网络的两层），12 块共 72 个，再加上输出层 `out_head`。附录 E 的 LoRA 就加在这些层上。
 - **初始化（书里只说「小随机数」）**：`nn.Linear` 的权重和偏置都是 `U(-k, k)`，`k = 1/√输入数`。三层的 `k` 是 0.1414 / 0.1826 / 0.2236，权重的最大绝对值 0.1414 / 0.1823 / 0.2228 都不超过 `k`，标准差 0.0833 / 0.1040 / 0.1402 接近 `k/√3`（0.0816 / 0.1054 / 0.1291，最后一层只有 60 个数）。按 `1/√n` 缩放是为了让每层输出的大小和输入个数无关。ch04 的 `GPTModel` 没有自定义初始化；HF 的 GPT-2 用标准差 0.02 的正态分布，残差投影层再除以 `√(2·层数)`。
 - **打破对称（书里没做）**：2 → 4 → 2 的网络全部参数设成 0.5，训练 100 步后第 1 层的权重变成了 `[0.2569, 0.7863]`，但 4 行完全相同。同一层的神经元算出的值相同、梯度也相同，永远分不开；随机初始化就是为了打破这种对称。
 - **种子**：`manual_seed(123)` 后第 1 行前 3 个权重 `-0.0577, 0.0047, -0.0702`，输入 `torch.rand((1, 50))` 的输出 `[-0.1262, 0.1080, -0.1792]`，`softmax` 后 `[0.3113, 0.3934, 0.2952]`，都和书一致；同一个种子再建一次，权重完全相同。输出的 `grad_fn` 是 `AddmmBackward0`（矩阵乘法加偏置合成的一个运算）。
