@@ -44,7 +44,8 @@ src/llm_lab/                     自己的实现，读完一章把稳定代码�
   ├── ch05.py                    损失、训练循环、generate（temperature + top-k）、加载 GPT-2 预训练权重
   ├── ch06.py                    分类微调：SMS 数据准备、SpamDataset、换头与冻结、取哪个位置分类、训练循环、classify_review
   ├── ch07.py                    指令微调：Alpaca 提示词、InstructionDataset、collate（-100、只对回复算损失）、generate_response、请评委打分
-  └── appendix_a.py              PyTorch 入门：NeuralNetwork、ToyDataset、toy_data、compute_accuracy
+  ├── appendix_a.py              PyTorch 入门：NeuralNetwork、ToyDataset、toy_data、compute_accuracy
+  └── appendix_d.py              训练循环进阶：warmup + 余弦衰减（调度器）、梯度裁剪、train_model、可接着训练的 checkpoint
 tests/                           测试：拿自己的实现和 PyTorch/HF 的成熟实现对照
 scripts/check_env.py             环境自检
 data/                            数据集（不进 git）
@@ -144,7 +145,7 @@ def test_gelu_matches_pytorch():
 - [x] Ch05 · 在无标注数据上预训练（已沉淀为 `llm_lab.ch05`，有对照测试）
 - [x] Ch06 · 微调做文本分类（已沉淀为 `llm_lab.ch06`，有对照测试）
 - [x] Ch07 · 微调以遵循指令（已沉淀为 `llm_lab.ch07`，有对照测试）
-- [ ] Appendix D · 训练循环的进阶技巧
+- [x] Appendix D · 训练循环的进阶技巧（用 PyTorch 2.15 的调度器和裁剪 API 重做，和书里的手写版逐步对照；已沉淀为 `llm_lab.appendix_d`，有对照测试）
 - [ ] Appendix E · 用 LoRA 做参数高效微调
 
 ## 注意事项
