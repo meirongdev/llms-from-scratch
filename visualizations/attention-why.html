@@ -630,12 +630,12 @@ const SCENES = [
       },
       {
         ms: 7000,
-        text: "要让 <span class='num'>journey</span> 知道前面有 <span class='num'>Your</span>、后面有 <span class='num'>starts</span>，得有个机制让词与词交换信息。注意力就是这个机制：输出形状不变，但每个向量里融进了上下文。",
+        text: "要让 <span class='num'>journey</span> 用上句子里别的词，得有个机制让词与词交换信息。注意力就是这个机制：<b>进去 6 个 3 维向量，出来还是 6 个 3 维向量</b>——形状不变，但每个向量的每个数都成了全句的加权平均。<b>谁能看谁</b>是另一个问题，幕 5 才定规矩；这里先让所有词互相看见。",
         draw(g) {
           tokens(g, { y: 36, hot: 1 });
           vectorBars(g, { x: 200, y: 112, rowH: 46, barH: 26, maxW: 340 });
           caption(g, 200, 462, "输入：6 个互不相干的向量");
-          caption(g, 200, 492, "输出：形状一样，但每个向量都吸收了整个句子", "good");
+          caption(g, 200, 492, "输出：形状一样，但每个数都是全句的加权平均", "good");
         },
       },
     ],
