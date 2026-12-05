@@ -404,12 +404,16 @@ function tokens(g, opts) {
   return { width: total, startX: (1000 - total) / 2 };
 }
 
-/* 向量条：横向分段，长度按范数缩放。vecs 是二维数组 */
+/* 向量条：横向分段。整条长度正比于 L2 范数，和右边的 |x| 数字一致；
+   段内再按各分量绝对值分配，所以三段之和不会超过底槽。
+   早先用 |c_j| / maxL2 定段宽，三段加起来是 L1，比 L2 长，长向量会溢出底槽压住数字。 */
 function vectorBars(g, opts) {
-  const o = Object.assign({ x: 120, y: 150, rowH: 34, barH: 20, maxW: 420, showLen: true }, opts);
-  const norms = DATA.inputs.map((v) => Math.hypot(...v));
-  const maxNorm = Math.max(...norms);
+  const o = Object.assign({ x: 120, y: 150, rowH: 34, barH: 20, maxW: 420, showLen: true, legend: true }, opts);
+  const l2 = DATA.inputs.map((v) => Math.hypot(...v));
+  const l1 = DATA.inputs.map((v) => v.reduce((a, b) => a + Math.abs(b), 0));
+  const maxL2 = Math.max(...l2);
   const segColors = ["#f2a65a", "#e0785c", "#c9607f"];
+  const segNames = ["第 1 维", "第 2 维", "第 3 维"];
 
   DATA.inputs.forEach((vec, i) => {
     const y = o.y + i * o.rowH;
@@ -422,10 +426,10 @@ function vectorBars(g, opts) {
 
     el("rect", { x: o.x, y, width: o.maxW, height: o.barH, rx: 4, class: "bar-track" }, lg);
 
-    // 每段宽度按该分量的绝对值占最大范数的比例
+    const total = (l2[i] / maxL2) * o.maxW * 0.94;
     let cx = o.x;
     vec.forEach((c, j) => {
-      const segW = (Math.abs(c) / maxNorm) * o.maxW * 0.86;
+      const segW = total * (Math.abs(c) / l1[i]);
       el("rect", {
         x: cx, y: y + 3, width: Math.max(segW, 1.5), height: o.barH - 6, rx: 2,
         class: "bar-seg", fill: segColors[j % 3],
@@ -434,10 +438,23 @@ function vectorBars(g, opts) {
     });
 
     if (o.showLen) {
-      text(lg, o.x + o.maxW + 14, y + o.barH - 5, "|x| = " + fmt(norms[i], 3), "vbar-tick");
+      text(lg, o.x + o.maxW + 14, y + o.barH - 5, "|x| = " + fmt(l2[i], 3), "vbar-tick");
     }
   });
-  return norms;
+
+  if (o.legend) {
+    const baseY = o.y + DATA.inputs.length * o.rowH + 18;
+    const lgd = group(g, "", DATA.inputs.length);
+    let lx = o.x;
+    segColors.forEach((c, j) => {
+      el("rect", { x: lx, y: baseY, width: 13, height: 13, rx: 3, fill: c, stroke: "#0e1320" }, lgd);
+      text(lgd, lx + 19, baseY + 11, segNames[j], "vbar-tick");
+      lx += 104;
+    });
+    text(lgd, lx, baseY + 11, "整条长度 ∝ |x|", "vbar-tick");
+  }
+
+  return l2;
 }
 
 /* n×n 矩阵。opts: { x, y, cell, values, rowLabels, colLabels, mask, hotRow, title } */
@@ -609,8 +626,8 @@ const SCENES = [
         draw(g) {
           tokens(g, { y: 36, hot: 1 });
           vectorBars(g, { x: 200, y: 112, rowH: 46, barH: 26, maxW: 340 });
-          caption(g, 200, 420, "输入：6 个互不相干的向量");
-          caption(g, 200, 450, "输出：形状一样，但每个向量都吸收了整个句子", "good");
+          caption(g, 200, 462, "输入：6 个互不相干的向量");
+          caption(g, 200, 492, "输出：形状一样，但每个向量都吸收了整个句子", "good");
         },
       },
     ],
