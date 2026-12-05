@@ -1,0 +1,2907 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一句话走完全书：LLM 从零到能用的全景</title>
+<style>
+  :root {
+    --bg: #0e1320;
+    --panel: #161d2e;
+    --panel-2: #1c2438;
+    --line: #2a3450;
+    --text: #e7eaf2;
+    --muted: #98a2b8;
+    --accent: #f2a65a;
+    --accent-2: #ff8f6b;
+    --good: #62c48b;
+    --bad: #e5646e;
+    --cell: #1f2841;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px 20px 56px;
+  }
+
+  header h1 {
+    margin: 0 0 6px;
+    font-size: clamp(1.35rem, 3.4vw, 1.9rem);
+    letter-spacing: .01em;
+  }
+
+  header .sub {
+    margin: 0;
+    color: var(--muted);
+    font-size: .93rem;
+  }
+
+  .progress {
+    display: flex;
+    gap: 6px;
+    margin: 22px 0 16px;
+    flex-wrap: wrap;
+  }
+
+  .progress button {
+    flex: 1 1 0;
+    min-width: 54px;
+    padding: 7px 4px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: var(--muted);
+    font: inherit;
+    font-size: .76rem;
+    cursor: pointer;
+    transition: background .18s, color .18s, border-color .18s;
+  }
+
+  .progress button:hover { border-color: var(--accent); color: var(--text); }
+
+  .progress button[aria-current="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #22160a;
+    font-weight: 600;
+  }
+
+  .progress button.done { border-color: #3d5a48; color: #a8cbb6; }
+
+  .stage-wrap {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 14px 6px;
+    overflow: hidden;
+  }
+
+  .scene-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 2px 4px 6px;
+  }
+
+  .scene-title {
+    font-size: 1.02rem;
+    font-weight: 600;
+    color: var(--accent);
+    min-height: 1.6em;
+  }
+
+  .step-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .step-dots button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: .72rem;
+    cursor: pointer;
+    transition: background .16s, color .16s, border-color .16s;
+  }
+
+  .step-dots button:hover { border-color: var(--accent); color: var(--text); }
+  .step-dots button[aria-current="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #22160a;
+    font-weight: 700;
+  }
+  .step-dots button.done { border-color: #3d5a48; color: #a8cbb6; }
+
+  /* 公式条：每一幕把公式往前推一格，新加的部分高亮 */
+  .formula-bar {
+    padding: 4px 4px 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: .92rem;
+    color: #ffe0b8;
+    min-height: 2.2em;
+  }
+
+  .formula-bar .lab {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-size: .76rem;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 6px;
+    margin-right: 10px;
+    vertical-align: 1px;
+  }
+
+  .formula-bar .new {
+    background: var(--accent);
+    color: #22160a;
+    border-radius: 4px;
+    padding: 0 3px;
+  }
+
+  .formula-bar .note {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-size: .8rem;
+    color: var(--muted);
+    margin-left: 12px;
+  }
+
+  #stage {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1000 / 520;
+  }
+
+  .interactive-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 9px 6px 6px;
+    margin-top: 2px;
+    border-top: 1px dashed var(--line);
+    font-size: .84rem;
+    color: var(--muted);
+  }
+
+  .interactive-bar[hidden] { display: none; }
+
+  .interactive-bar .ib-lab {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: .8rem;
+  }
+
+  .interactive-bar .ib-btn {
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font: inherit;
+    font-size: .8rem;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+
+  .interactive-bar .ib-btn:hover { border-color: var(--accent); }
+  .interactive-bar .ib-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #22160a;
+    font-weight: 600;
+  }
+
+  .interactive-bar .ib-range {
+    width: 180px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .interactive-bar .ib-readout {
+    font-family: var(--mono);
+    font-size: .82rem;
+    color: #ffd9a8;
+    margin-left: auto;
+  }
+
+  .timer-track {
+    height: 3px;
+    margin: 6px -14px -6px;
+    background: transparent;
+    overflow: hidden;
+  }
+
+  .timer-track.active { background: #131a2b; }
+
+  .timer-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transform-origin: left center;
+    transform: scaleX(0);
+    opacity: 0;
+  }
+
+  .timer-track.active .timer-fill { opacity: .85; }
+
+  @keyframes timerProgress {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+
+  .narration {
+    margin: 16px 2px 0;
+    min-height: 4.6em;
+    font-size: 1rem;
+    color: #cfd6e4;
+  }
+
+  .narration b { color: var(--accent); font-weight: 600; }
+  .narration .num { font-family: var(--mono); font-size: .93em; color: #ffd9a8; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .controls button {
+    padding: 8px 15px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--text);
+    font: inherit;
+    font-size: .88rem;
+    cursor: pointer;
+    transition: background .18s, border-color .18s;
+  }
+
+  .controls button:hover { border-color: var(--accent); background: #232d47; }
+  .controls button:disabled { opacity: .4; cursor: default; }
+
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .85rem;
+    color: var(--muted);
+    cursor: pointer;
+    margin-left: 4px;
+  }
+
+  .toggle input { accent-color: var(--accent); }
+
+  .stepinfo {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: .8rem;
+    color: var(--muted);
+  }
+
+  footer {
+    margin-top: 30px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: .82rem;
+    color: var(--muted);
+  }
+
+  footer a { color: #8fb8e8; }
+
+  /* ---- SVG 元素 ---- */
+
+  .tok-pill { fill: var(--cell); stroke: var(--line); stroke-width: 1; }
+  .tok-pill.hot { fill: #4a3520; stroke: var(--accent); stroke-width: 1.6; }
+  .tok-pill.dim { fill: #171e30; stroke: #232c45; }
+  .tok-label { fill: var(--text); font-size: 15px; font-family: var(--mono); }
+  .tok-label.hot { fill: var(--accent); font-weight: 600; }
+  .tok-label.dim { fill: #5d6880; }
+
+  .bar-seg { stroke: #0e1320; stroke-width: 1; }
+  .bar-track { fill: #131a2b; }
+
+  .cell { stroke: #0e1320; stroke-width: 1.5; }
+  .cell.masked { fill: url(#hatch); }
+  .cell-outline { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+  .cell-label { font-family: var(--mono); font-size: 12px; fill: #dfe4ee; }
+  .axis-label { font-family: var(--mono); font-size: 12px; fill: var(--muted); }
+  .axis-label.hot { fill: var(--accent); }
+  .axis-label.col { font-size: 10.5px; }
+
+  .link { stroke: var(--accent); fill: none; stroke-linecap: round; opacity: .75; }
+  .link.faint { stroke: #46527a; opacity: .6; }
+  .flow-link {
+    stroke: var(--accent);
+    fill: none;
+    stroke-linecap: round;
+    stroke-dasharray: 6 6;
+    animation: flow 1.1s linear infinite;
+  }
+  .flow-link.faint { stroke: #5a6a98; opacity: .75; }
+  .flow-link.good { stroke: var(--good); }
+
+  @keyframes flow {
+    to { stroke-dashoffset: -24; }
+  }
+
+  .morph-bar {
+    transition: height .32s cubic-bezier(.22,.68,.36,1),
+                y .32s cubic-bezier(.22,.68,.36,1),
+                width .32s cubic-bezier(.22,.68,.36,1),
+                fill .25s ease,
+                opacity .22s ease;
+  }
+
+  .matrix-row-hit { fill: transparent; cursor: pointer; }
+  .matrix-row-hit:hover { fill: rgba(242, 166, 90, 0.08); }
+  .clickable-row { cursor: pointer; }
+  .clickable-row:hover rect.row-hover-bg { fill: rgba(242, 166, 90, 0.08); }
+
+  .vbar { fill: var(--accent); }
+  .vbar.bad { fill: var(--bad); }
+  .vbar.good { fill: var(--good); }
+  .vbar-label { font-family: var(--mono); font-size: 13px; fill: #ffd9a8; }
+  .vbar-axis { stroke: var(--line); stroke-width: 1; }
+  .vbar-tick { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+
+  .caption { font-size: 13px; fill: var(--muted); }
+  .caption.hot { fill: var(--accent); }
+  .caption.bad { fill: var(--bad); }
+  .caption.good { fill: var(--good); }
+  .formula { font-family: var(--mono); font-size: 16px; fill: #ffe0b8; }
+
+  /* 入场动画 */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(9px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes grow {
+    from { transform: scaleY(0); }
+    to   { transform: scaleY(1); }
+  }
+
+  .in { animation: rise .42s cubic-bezier(.22,.68,.36,1) both; }
+
+  .grow {
+    animation: grow .5s cubic-bezier(.22,.68,.36,1) both;
+    transform-box: fill-box;
+    transform-origin: bottom;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .in, .grow, .flow-link, .timer-fill { animation: none; }
+    .morph-bar { transition: none; }
+  }
+
+  @media (max-width: 620px) {
+    .wrap { padding: 20px 14px 40px; }
+    .progress button { min-width: 44px; font-size: .7rem; }
+    .narration { min-height: 7em; }
+    .formula-bar { font-size: .8rem; }
+  }
+
+  /* ---- 全景页新增 ---- */
+
+  .tok-pill.frozen { fill: #131927; stroke: #3a4560; stroke-dasharray: 5 4; }
+  .tok-label.frozen { fill: #6b7690; }
+  .tok-pill.good { fill: #17311f; stroke: var(--good); stroke-width: 1.6; }
+  .tok-label.good { fill: var(--good); font-weight: 600; }
+  .tok-pill.bad { fill: #3a1d24; stroke: var(--bad); stroke-width: 1.6; }
+  .tok-label.bad { fill: var(--bad); font-weight: 600; }
+  .tok-pill.doing { fill: #3a300f; stroke: #e6a700; stroke-dasharray: 5 3; }
+  .tok-label.sm { font-size: 13px; }
+
+  .link.good { stroke: var(--good); }
+  .link.bad { stroke: var(--bad); }
+  .link.dim { stroke: #46527a; }
+
+  .vbar.dim { fill: #46527a; }
+  .vbar.info { fill: #6aa5e0; }
+  .caption.info { fill: #8fb8e8; }
+  .caption.dim { fill: #6b7690; }
+
+  .code { font-family: var(--mono); font-size: 13px; fill: #cfd6e4; white-space: pre; }
+  .code.hot { fill: var(--accent); font-weight: 600; }
+  .code.good { fill: var(--good); }
+  .code.dim { fill: #7b86a0; }
+  .code-bg { fill: #10162a; stroke: var(--line); }
+  .code-hl { fill: rgba(242, 166, 90, 0.13); }
+
+  .clickable { cursor: pointer; }
+  .clickable:hover .tok-pill { stroke: var(--accent); stroke-width: 2; }
+
+  .draw-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: drawLine 1.2s ease-out forwards;
+  }
+  @keyframes drawLine { to { stroke-dashoffset: 0; } }
+
+  .formula-bar .stage { color: #6b7690; }
+  .formula-bar .stage.on {
+    background: var(--accent);
+    color: #22160a;
+    border-radius: 4px;
+    padding: 0 4px;
+  }
+  .formula-bar .sep { color: #3c4767; margin: 0 5px; }
+  .formula-bar .note2 {
+    display: block;
+    margin-top: 4px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-size: .8rem;
+    color: var(--muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .draw-line { animation: none; stroke-dashoffset: 0; }
+  }
+
+  /* ---- 宽屏：舞台在左，标题 + 旁白 + 控制在右，一屏放得下 ----
+     舞台高度按视口封顶（250px 留给导航、幕标题、流水线条和交互条），
+     超出时 SVG 按 meet 等比缩小、左右留白，不会裁掉内容 */
+  @media (min-width: 1180px) {
+    .wrap { max-width: 1520px; padding-top: 16px; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "main hd" "main side";
+      column-gap: 20px;
+      align-items: start;
+    }
+    .layout > header { grid-area: hd; }
+    .layout > .main { grid-area: main; }
+    .layout > .side { grid-area: side; }
+    .progress { margin-top: 0; }
+    header h1 { font-size: 1.3rem; }
+    header .sub { font-size: .84rem; line-height: 1.6; margin-bottom: 14px; }
+    #stage { max-height: calc(100vh - 250px); }
+    .side .narration {
+      margin: 0;
+      min-height: 0;
+      max-height: calc(100vh - 300px);
+      overflow-y: auto;
+      padding: 14px 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: .98rem;
+      line-height: 1.75;
+    }
+    .side .controls { margin-top: 12px; padding-top: 0; border-top: none; }
+    .side .controls button { padding: 7px 12px; }
+    .side .stepinfo { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="layout">
+
+  <header>
+    <h1>一句话走完全书：LLM 从零到能用</h1>
+    <p class="sub">跟着 <code>Every effort moves you</code> 这句话，从文本变数字、搭出 GPT、预训练，一直走到分类微调、指令微调和 LoRA。每一幕是一章，每一步是 <a href="../KNOWLEDGE_MAP.md" style="color:#8fb8e8">知识图谱</a> 里的一个知识点；数字来自本仓库各章笔记的实验记录。</p>
+  </header>
+
+  <main class="main">
+  <nav class="progress" id="progress" aria-label="幕次导航"></nav>
+
+  <section class="stage-wrap">
+    <div class="scene-head">
+      <div class="scene-title" id="sceneTitle"></div>
+      <div class="step-dots" id="stepDots" aria-label="本幕步骤"></div>
+    </div>
+    <div class="formula-bar" id="formulaBar"></div>
+    <svg id="stage" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet"
+         role="img" aria-label="LLM 全景动画舞台"></svg>
+    <div class="interactive-bar" id="interactiveBar" hidden></div>
+    <div class="timer-track" id="timerTrack" aria-hidden="true"><div class="timer-fill" id="timerFill"></div></div>
+  </section>
+  </main>
+
+  <aside class="side">
+  <div class="narration" id="narration" aria-live="polite"></div>
+
+  <div class="controls">
+    <button id="btnPrev" type="button">上一步</button>
+    <button id="btnPlay" type="button">暂停</button>
+    <button id="btnNext" type="button">下一步</button>
+    <button id="btnReplay" type="button">重播本幕</button>
+    <label class="toggle"><input type="checkbox" id="autoAdvance"> 连续播放</label>
+    <span class="stepinfo" id="stepInfo"></span>
+  </div>
+  </aside>
+
+</div>
+
+  <footer>
+    数字出处：各章笔记的实验记录（<a href="../appendix-A/README.md">附录 A</a>、<a href="../ch02/README.md">ch02</a>、<a href="../ch03/README.md">ch03</a>、<a href="../ch04/README.md">ch04</a>、<a href="../ch05/README.md">ch05</a>、<a href="../appendix-D/README.md">附录 D</a>、<a href="../ch06/README.md">ch06</a>、<a href="../ch07/README.md">ch07</a>、<a href="../appendix-E/README.md">附录 E</a>、<a href="../appendix-E/freezing.md">freezing.md</a>）；
+    贯穿全页的那句话（GPT-2 124M 的下一个 token 概率、各位置的损失、温度与 top-k）由 <a href="../scripts/llm_journey_numbers.py">scripts/llm_journey_numbers.py</a> 在 CPU 上实测。
+    注意力的细节见 <a href="attention-why.html">注意力：四个设计决策为什么存在</a>。
+    键盘：← → 切换步骤，空格 暂停 / 播放，R 重播本幕；网址后加 <code>#5-4</code> 可直接打开第 5 幕第 4 步。
+  </footer>
+
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   DATA —— 跨幕复用、或要画成图的数字。只出现一次的数字直接写在那一步的旁白里，
+   旁边注明出自哪份笔记。
+   THREAD 由 scripts/llm_journey_numbers.py 实测（GPT-2 124M，CPU，seed 123）；
+   其余来自各章 README 的实验记录。
+   ============================================================ */
+
+const DATA = {
+  THREAD: {
+    pieces: ["Every", " effort", " moves", " you"],
+    ids: [6109, 3626, 6100, 345],
+    next: { piece: " forward", id: 2651 },
+    // 参数随机的 GPTModel（seed 123）贪心续写 6 个 token
+    randGen: "Aeiman Byeswickattributeometer",
+    // "Every effort moves you forward" 的 4 道题：前文 → 正确答案，GPT-2 给正确答案的概率与 −ln p
+    ce: [
+      { ctx: "Every", tgt: " effort", p: 0.000292, nll: 8.1387 },
+      { ctx: "Every effort", tgt: " moves", p: 0.000005, nll: 12.2328 },
+      { ctx: "Every effort moves", tgt: " you", p: 0.011577, nll: 4.4587 },
+      { ctx: "Every effort moves you", tgt: " forward", p: 0.170207, nll: 1.7707 },
+    ],
+    lossPretrained: 6.6502,
+    lossRandom: 10.782,
+    lnVocab: 10.8249,
+    // 下一个 token 的前 5 名 + 其余 50252 个的总和
+    nextLabels: [" forward", " to", " along", ".", ","],
+    temp: {
+      "0.1": [0.9934, 0.0066, 0, 0, 0, 0],
+      "0.5": [0.5054, 0.1852, 0.0542, 0.0434, 0.0406, 0.1713],
+      "1": [0.1702, 0.103, 0.0557, 0.0499, 0.0482, 0.573],
+      "2": [0.015, 0.0117, 0.0086, 0.0081, 0.008, 0.9487],
+      "5": [0.0004, 0.0004, 0.0003, 0.0003, 0.0003, 0.9982],
+    },
+    topk: {
+      "1": [1, 0, 0, 0, 0, 0],
+      "3": [0.5174, 0.3132, 0.1694, 0, 0, 0],
+      "5": [0.3986, 0.2413, 0.1305, 0.1168, 0.1129, 0],
+    },
+  },
+
+  // ch03：书里的玩具句子（ch03/README.md；与 attention-why.html 同一组数）
+  words: ["Your", "journey", "starts", "with", "one", "step"],
+  weightsJourney: [0.1385, 0.2379, 0.2333, 0.124, 0.1082, 0.1581],
+  causalWeights: [
+    [1.0, 0, 0, 0, 0, 0],
+    [0.5517, 0.4483, 0, 0, 0, 0],
+    [0.38, 0.3097, 0.3103, 0, 0, 0],
+    [0.2758, 0.246, 0.2462, 0.2319, 0, 0],
+    [0.2175, 0.1983, 0.1984, 0.1888, 0.1971, 0],
+    [0.1935, 0.1663, 0.1666, 0.1542, 0.1666, 0.1529],
+  ],
+  leakMasked: [0, 0, 0, 0, 0, 0.161579],
+  sqrtD: { d: [4, 64, 1024, 4096], rawTop: [0.58, 0.887, 0.971, 0.985], scaledTop: [0.403, 0.421, 0.417, 0.424] },
+
+  // ch05 步骤 3：18 次评估（每 5 步一次）
+  ch05Train: [9.817, 8.067, 6.62, 6.04, 5.796, 5.141, 4.924, 4.374, 3.615, 3.232, 2.66, 2.548, 1.852, 1.424, 1.144, 0.863, 0.634, 0.447],
+  ch05Val: [9.924, 8.333, 7.045, 6.597, 6.95, 6.404, 6.393, 6.264, 6.203, 6.213, 6.184, 6.254, 6.21, 6.245, 6.27, 6.353, 6.372, 6.474],
+};
+
+/* ============================================================
+   绘图原语 —— 只负责造 SVG 元素，不含任何叙事逻辑
+   ============================================================ */
+
+const NS = "http://www.w3.org/2000/svg";
+const MID = { "text-anchor": "middle" };
+const END = { "text-anchor": "end" };
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function text(parent, x, y, s, cls, extra) {
+  const { fill, ...rest } = extra || {};
+  const t = el("text", Object.assign({ x, y, class: cls || "" }, rest), parent);
+  // 类名里的 fill 会盖过 fill 属性，所以单独指定的颜色写进 style
+  if (fill) t.style.fill = fill;
+  t.textContent = s;
+  return t;
+}
+
+function group(parent, cls, delayIdx) {
+  const g = el("g", { class: cls ? "in " + cls : "in" }, parent);
+  if (delayIdx != null) g.style.animationDelay = delayIdx * 90 + "ms";
+  return g;
+}
+
+function fmt(v, n) {
+  return Number(v).toFixed(n == null ? 4 : n);
+}
+
+function vecStr(v, n) {
+  return "[" + v.map((x) => fmt(x, n)).join(", ") + "]";
+}
+
+/* 0..1 的暖色刻度 */
+function heat(t) {
+  const c = Math.max(0, Math.min(1, t));
+  const r = Math.round(40 + 205 * c);
+  const g = Math.round(48 + 120 * c);
+  const b = Math.round(70 + 30 * (1 - c));
+  return `rgb(${r},${g},${b})`;
+}
+
+/* 竖直柱状图。opts: { x, y, w, h, labels, values, cls, digits, max, title } */
+function barChart(g, opts) {
+  const o = Object.assign({ x: 120, y: 110, w: 760, h: 250, cls: "", digits: 3, max: null, title: "" }, opts);
+  const mg = group(g, "", 0);
+  const n = o.values.length;
+  const max = o.max == null ? Math.max(...o.values) * 1.18 : o.max;
+  const slot = o.w / n;
+  const bw = Math.min(slot * 0.56, 86);
+
+  if (o.title) text(mg, o.x + o.w / 2, o.y - 22, o.title, "caption hot", MID);
+
+  el("line", { x1: o.x, y1: o.y + o.h, x2: o.x + o.w, y2: o.y + o.h, class: "vbar-axis" }, mg);
+
+  o.values.forEach((v, i) => {
+    const h = Math.max((v / max) * o.h, 1);
+    const cx = o.x + slot * i + slot / 2;
+    const bg = group(mg, "", i);
+    const bar = el("rect", {
+      x: cx - bw / 2, y: o.y + o.h - h, width: bw, height: h, rx: 4,
+      class: "vbar grow " + o.cls,
+    }, bg);
+    bar.style.animationDelay = i * 110 + "ms";
+    text(bg, cx, o.y + o.h - h - 10, fmt(v, o.digits), "vbar-label", MID);
+    text(bg, cx, o.y + o.h + 22, o.labels[i], "vbar-tick", MID);
+  });
+  return mg;
+}
+
+function caption(g, x, y, s, cls) {
+  return text(g, x, y, s, "caption " + (cls || ""));
+}
+
+function midCaption(g, y, s, cls) {
+  return text(g, 500, y, s, "caption " + (cls || ""), MID);
+}
+
+function formula(g, x, y, s) {
+  return text(g, x, y, s, "formula", MID);
+}
+
+/* 一个圆角框 + 一行标题 + 可选的一行小字 */
+function box(g, x, y, w, h, title, sub, cls) {
+  el("rect", { x, y, width: w, height: h, rx: 10, class: "tok-pill" + (cls ? " " + cls : "") }, g);
+  const ty = sub ? y + h / 2 - 4 : y + h / 2 + 5;
+  text(g, x + w / 2, ty, title, "tok-label" + (cls === "hot" ? " hot" : ""), MID);
+  if (sub) text(g, x + w / 2, y + h / 2 + 18, sub, "vbar-tick", MID);
+}
+
+/* 向右的箭头 */
+function arrow(g, x1, y1, x2, y2) {
+  el("path", { d: `M ${x1} ${y1} L ${x2} ${y2}`, class: "link", "stroke-width": 2 }, g);
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 9;
+  el("path", {
+    d: `M ${x2} ${y2} L ${x2 - L * Math.cos(a - 0.45)} ${y2 - L * Math.sin(a - 0.45)} ` +
+       `M ${x2} ${y2} L ${x2 - L * Math.cos(a + 0.45)} ${y2 - L * Math.sin(a + 0.45)}`,
+    class: "link", "stroke-width": 2,
+  }, g);
+}
+
+/* 一排等宽卡片，用来展示「词 → 某个数字」这类对照 */
+function cardRow(g, opts) {
+  const o = Object.assign({ y: 120, h: 84, items: [] }, opts);
+  const n = o.items.length;
+  const gap = 12;
+  const w = Math.min((940 - (n - 1) * gap) / n, 170);
+  let x = (1000 - (n * w + (n - 1) * gap)) / 2;
+
+  o.items.forEach((it, i) => {
+    const cg = group(g, "", i);
+    el("rect", { x, y: o.y, width: w, height: o.h, rx: 9, class: "tok-pill" + (it.hot ? " hot" : "") }, cg);
+    text(cg, x + w / 2, o.y + 26, it.top, "tok-label" + (it.hot ? " hot" : ""), MID);
+    text(cg, x + w / 2, o.y + 56, it.value, "vbar-label", MID);
+    if (it.sub) text(cg, x + w / 2, o.y + 76, it.sub, "vbar-tick", MID);
+    x += w + gap;
+  });
+}
+
+/* ---- 本页新增的绘图原语 ---- */
+
+/* GPT-2 的 token 常带前导空格，画出来用 ␣ 标出 */
+function showTok(s) { return s.replace(/^ /, "␣"); }
+
+function attrsOf(anchor) {
+  return anchor ? { "text-anchor": anchor } : {};
+}
+
+/* 带颜色类的箭头：cls = "good" / "bad" / "dim" */
+function arrowC(g, x1, y1, x2, y2, cls) {
+  const c = "link " + (cls || "");
+  el("path", { d: `M ${x1} ${y1} L ${x2} ${y2}`, class: c, "stroke-width": 2 }, g);
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 9;
+  el("path", {
+    d: `M ${x2} ${y2} L ${x2 - L * Math.cos(a - 0.45)} ${y2 - L * Math.sin(a - 0.45)} ` +
+       `M ${x2} ${y2} L ${x2 - L * Math.cos(a + 0.45)} ${y2 - L * Math.sin(a + 0.45)}`,
+    class: c, "stroke-width": 2,
+  }, g);
+}
+
+/* 圆角框，cls 同时作用在框和标题上（hot / good / bad / frozen / doing） */
+function boxC(g, x, y, w, h, title, sub, cls) {
+  el("rect", { x, y, width: w, height: h, rx: 10, class: "tok-pill " + (cls || "") }, g);
+  const ty = sub ? y + h / 2 - 4 : y + h / 2 + 5;
+  text(g, x + w / 2, ty, title, "tok-label sm " + (cls || ""), MID);
+  if (sub) text(g, x + w / 2, y + h / 2 + 15, sub, "vbar-tick", MID);
+}
+
+/* 一排胶囊，按字数定宽、整体居中。items: 字符串或 { t, sub, sub2, hot, dim, cls }。
+   返回每个胶囊的 { x, w, cx }，方便画箭头 */
+function pills(g, items, opts) {
+  const o = Object.assign({ y: 60, h: 40, gap: 8, cx: 500, minW: 40, charW: 9.2, pad: 20, fixedW: null, delay0: 0 }, opts);
+  const its = items.map((it) => (typeof it === "string" ? { t: it } : it));
+  // 中文字比等宽的英文字宽一半左右，按 1.5 个字符算
+  const units = (s) => [...s].reduce((n, ch) => n + (/[　-鿿＀-￯]/.test(ch) ? 1.5 : 1), 0);
+  const ws = its.map((it) => o.fixedW || Math.max(o.minW, units(it.t) * o.charW + o.pad));
+  const total = ws.reduce((a, b) => a + b, 0) + o.gap * (ws.length - 1);
+  let x = o.cx - total / 2;
+  return its.map((it, i) => {
+    const w = ws[i];
+    const cls = it.cls || (it.hot ? "hot" : it.dim ? "dim" : "");
+    const pg = group(g, "", o.delay0 + i);
+    el("rect", { x, y: o.y, width: w, height: o.h, rx: 9, class: "tok-pill " + cls }, pg);
+    text(pg, x + w / 2, o.y + o.h / 2 + 5, it.t, "tok-label " + cls, MID);
+    if (it.sub != null) text(pg, x + w / 2, o.y + o.h + 17, String(it.sub), it.subCls || "vbar-tick", MID);
+    if (it.sub2 != null) text(pg, x + w / 2, o.y + o.h + 33, String(it.sub2), it.sub2Cls || "vbar-tick", MID);
+    const r = { x, w, cx: x + w / 2 };
+    x += w + o.gap;
+    return r;
+  });
+}
+
+/* 横向条形图。opts: { x, y, rowH, barH, maxW, max, log: [min, max], labels, values, fmtVal, cls, clsOf(i), hot }。
+   返回 { update(values) }，条子宽度带过渡动画 */
+function hbars(g, opts) {
+  const o = Object.assign({ x: 200, y: 100, rowH: 34, barH: 20, maxW: 420, max: null, cls: "", hot: [], digits: 3, title: "" }, opts);
+  const max = o.max == null ? Math.max(...o.values) : o.max;
+  const f = o.fmtVal || ((v) => fmt(v, o.digits));
+  const widthOf = (v) => {
+    if (v <= 0) return 0;
+    if (o.log) {
+      const lo = Math.log10(o.log[0]), hi = Math.log10(o.log[1]);
+      return Math.max(((Math.log10(v) - lo) / (hi - lo)) * o.maxW, 2);
+    }
+    return Math.max((Math.min(v, max) / max) * o.maxW, 2);
+  };
+  if (o.title) text(g, o.x, o.y - 16, o.title, "caption hot");
+  const bars = [], labs = [];
+  o.values.forEach((v, i) => {
+    const y = o.y + i * o.rowH;
+    const lg = group(g, "", i);
+    const isHot = o.hot.includes(i);
+    text(lg, o.x - 12, y + o.barH - 5, o.labels[i], "axis-label" + (isHot ? " hot" : ""), END);
+    el("rect", { x: o.x, y, width: o.maxW, height: o.barH, rx: 4, class: "bar-track" }, lg);
+    bars.push(el("rect", { x: o.x, y, width: widthOf(v), height: o.barH, rx: 4,
+      class: "vbar morph-bar " + (o.clsOf ? o.clsOf(i) : o.cls) }, lg));
+    labs.push(text(lg, o.x + o.maxW + 12, y + o.barH - 5, f(v, i), isHot ? "vbar-label" : "vbar-tick"));
+  });
+  return {
+    update(values) {
+      values.forEach((v, i) => {
+        bars[i].setAttribute("width", widthOf(v));
+        labs[i].textContent = f(v, i);
+      });
+    },
+  };
+}
+
+/* 竖直条形图，可以用对数刻度。opts: { x, y, w, h, labels, values, max, log: [min, max], fmtVal, cls, clsOf(i), title } */
+function vbars(g, opts) {
+  const o = Object.assign({ x: 120, y: 110, w: 760, h: 250, cls: "", max: null, title: "", digits: 3 }, opts);
+  const mg = group(g, "", 0);
+  const n = o.values.length;
+  const slot = o.w / n;
+  const bw = o.bw || Math.min(slot * 0.56, 80);
+  const f = o.fmtVal || ((v) => fmt(v, o.digits));
+  let hOf;
+  if (o.log) {
+    const lo = Math.log10(o.log[0]), hi = Math.log10(o.log[1]);
+    hOf = (v) => (v <= 0 ? 0 : Math.max(((Math.log10(v) - lo) / (hi - lo)) * o.h, 2));
+  } else {
+    const max = o.max == null ? Math.max(...o.values) * 1.18 : o.max;
+    hOf = (v) => (v <= 0 ? 0 : Math.max((v / max) * o.h, 2));
+  }
+  if (o.title) text(mg, o.x + o.w / 2, o.y - 22, o.title, "caption hot", MID);
+  el("line", { x1: o.x, y1: o.y + o.h, x2: o.x + o.w, y2: o.y + o.h, class: "vbar-axis" }, mg);
+  o.values.forEach((v, i) => {
+    const h = hOf(v);
+    const cx = o.x + slot * i + slot / 2;
+    const bg = group(mg, "", i);
+    const bar = el("rect", { x: cx - bw / 2, y: o.y + o.h - h, width: bw, height: Math.max(h, 0), rx: 4,
+      class: "vbar grow " + (o.clsOf ? o.clsOf(i) : o.cls) }, bg);
+    bar.style.animationDelay = i * 110 + "ms";
+    text(bg, cx, o.y + o.h - h - 9, f(v, i), "vbar-label", MID);
+    text(bg, cx, o.y + o.h + 20, o.labels[i], "vbar-tick", MID);
+  });
+  return { yOf: (v) => o.y + o.h - hOf(v) };
+}
+
+/* 折线图。opts: { x, y, w, h, xMin, xMax, yMin, yMax, xTicks: [[值, 文字]], yTicks: [值], yFmt,
+   series: [{ xs, values, color, width, dash, label, dots }], marks: [{ x, y, label, color, dx, dy }], shade: [x0, x1], title } */
+function lineChart(g, opts) {
+  const o = Object.assign({ x: 100, y: 80, w: 760, h: 300, xMin: 0, xMax: 1, yMin: 0, yMax: 1,
+    xTicks: [], yTicks: [], yFmt: (v) => String(v), series: [], marks: [], title: "" }, opts);
+  const X = (v) => o.x + ((v - o.xMin) / (o.xMax - o.xMin)) * o.w;
+  const Y = (v) => o.y + o.h - ((v - o.yMin) / (o.yMax - o.yMin)) * o.h;
+  const ag = group(g, "", 0);
+  if (o.title) text(ag, o.x + o.w / 2, o.y - 14, o.title, "caption hot", MID);
+  if (o.shade) {
+    el("rect", { x: X(o.shade[0]), y: o.y, width: X(o.shade[1]) - X(o.shade[0]), height: o.h,
+      fill: "rgba(242, 166, 90, 0.08)" }, ag);
+  }
+  o.yTicks.forEach((v) => {
+    el("line", { x1: o.x, y1: Y(v), x2: o.x + o.w, y2: Y(v), stroke: "#1d2540", "stroke-width": 1 }, ag);
+    text(ag, o.x - 8, Y(v) + 4, o.yFmt(v), "vbar-tick", END);
+  });
+  el("line", { x1: o.x, y1: o.y + o.h, x2: o.x + o.w, y2: o.y + o.h, class: "vbar-axis" }, ag);
+  el("line", { x1: o.x, y1: o.y, x2: o.x, y2: o.y + o.h, class: "vbar-axis" }, ag);
+  o.xTicks.forEach(([v, lab]) => text(ag, X(v), o.y + o.h + 18, lab, "vbar-tick", MID));
+
+  o.series.forEach((s, si) => {
+    const sg = group(g, "", si + 1);
+    const xs = s.xs || s.values.map((_, i) => i);
+    const pts = s.values.map((v, i) => `${X(xs[i])},${Y(v)}`).join(" ");
+    const pl = el("polyline", { points: pts, fill: "none", stroke: s.color, "stroke-width": s.width || 2.5,
+      "stroke-linejoin": "round", "stroke-linecap": "round" }, sg);
+    if (s.dash) pl.setAttribute("stroke-dasharray", s.dash);
+    else { pl.setAttribute("pathLength", 1); pl.setAttribute("class", "draw-line"); }
+    if (s.dots) xs.forEach((xv, i) => el("circle", { cx: X(xv), cy: Y(s.values[i]), r: 3, fill: s.color }, sg));
+    if (s.label) {
+      const li = s.values.length - 1;
+      text(sg, X(xs[li]) + 8, Y(s.values[li]) + 4 + (s.labelDy || 0), s.label, "vbar-tick", { fill: s.color });
+    }
+  });
+
+  o.marks.forEach((m, mi) => {
+    const mg = group(g, "", o.series.length + 1 + mi);
+    el("circle", { cx: X(m.x), cy: Y(m.y), r: 5, fill: "none", stroke: m.color || "#f2a65a", "stroke-width": 2 }, mg);
+    text(mg, X(m.x) + (m.dx == null ? 10 : m.dx), Y(m.y) + (m.dy == null ? -10 : m.dy), m.label, "vbar-label",
+      Object.assign({ fill: m.color || "#ffd9a8" }, attrsOf(m.anchor)));
+  });
+  return { X, Y };
+}
+
+/* 表格。cols: [{ x, head, anchor }]；rows: [[文字…]]；cellCls(r, c)；onRow(r) 让整行可点 */
+function table(g, opts) {
+  const o = Object.assign({ y: 80, rowH: 40, cols: [], rows: [], x0: 50, x1: 950, cellCls: null, onRow: null }, opts);
+  const hg = group(g, "", 0);
+  o.cols.forEach((c) => text(hg, c.x, o.y, c.head, "axis-label hot", attrsOf(c.anchor)));
+  el("line", { x1: o.x0, y1: o.y + 12, x2: o.x1, y2: o.y + 12, class: "vbar-axis" }, hg);
+  const rowTop = (r) => o.y + 12 + r * o.rowH;
+  o.rows.forEach((row, r) => {
+    const rg = group(g, o.onRow ? "clickable-row" : "", r + 1);
+    if (o.onRow) {
+      el("rect", { x: o.x0, y: rowTop(r) + 2, width: o.x1 - o.x0, height: o.rowH - 4, rx: 6,
+        fill: "transparent", class: "row-hover-bg" }, rg);
+      rg.addEventListener("click", () => o.onRow(r));
+    }
+    row.forEach((cell, c) => {
+      if (cell == null) return;
+      const col = o.cols[c];
+      text(rg, col.x, rowTop(r) + o.rowH / 2 + 5, cell, o.cellCls ? o.cellCls(r, c) : "vbar-label", attrsOf(col.anchor));
+    });
+    if (r < o.rows.length - 1) {
+      el("line", { x1: o.x0, y1: rowTop(r + 1), x2: o.x1, y2: rowTop(r + 1), stroke: "#232c45", "stroke-width": 1 }, rg);
+    }
+  });
+  return { rowTop, rowMid: (r) => rowTop(r) + o.rowH / 2 };
+}
+
+/* 格子矩阵：任意行列标签。opts: { x, y, cw, ch, values, rowLabels, colLabels, cellText(v,i,j), cellFill(v,i,j),
+   range, mask(i,j), maskText, title, digits } */
+function grid(g, opts) {
+  const o = Object.assign({ x: 300, y: 90, cw: 46, ch: 46, rowLabels: [], colLabels: [], title: "", digits: 3, maskText: "·" }, opts);
+  const mg = group(g, "", 0);
+  const nC = o.values[0].length;
+  if (o.title) text(mg, o.x + (nC * o.cw) / 2, o.y - 26, o.title, "caption hot", MID);
+  o.colLabels.forEach((lab, j) => text(mg, o.x + j * o.cw + o.cw / 2, o.y - 7, lab, "axis-label col", MID));
+  o.values.forEach((row, i) => {
+    if (o.rowLabels[i] != null) text(mg, o.x - 10, o.y + i * o.ch + o.ch / 2 + 4, o.rowLabels[i], "axis-label", END);
+    row.forEach((v, j) => {
+      const cx = o.x + j * o.cw, cy = o.y + i * o.ch;
+      const masked = o.mask && o.mask(i, j, v);
+      const r = el("rect", { x: cx, y: cy, width: o.cw - 3, height: o.ch - 3, rx: 4, class: "cell" + (masked ? " masked" : "") }, mg);
+      if (!masked) {
+        const t = o.range ? (v - o.range[0]) / (o.range[1] - o.range[0]) : v;
+        r.setAttribute("fill", o.cellFill ? o.cellFill(v, i, j) : heat(t));
+      }
+      const s = masked ? o.maskText : o.cellText ? o.cellText(v, i, j) : fmt(v, o.digits);
+      text(mg, cx + (o.cw - 3) / 2, cy + o.ch / 2 + 3, s, "cell-label", Object.assign(masked ? { fill: "#8b96b2" } : {}, MID));
+    });
+  });
+  return mg;
+}
+
+/* 代码 / 文本面板。lines: 字符串或 { t, cls, hl } */
+function codeBox(g, opts) {
+  const o = Object.assign({ x: 60, y: 60, w: 440, lineH: 22, pad: 14, lines: [] }, opts);
+  const h = o.lines.length * o.lineH + o.pad * 2 - 4;
+  const cg = group(g, "", 0);
+  el("rect", { x: o.x, y: o.y, width: o.w, height: h, rx: 10, class: "code-bg" }, cg);
+  o.lines.forEach((ln, i) => {
+    const L = typeof ln === "string" ? { t: ln } : ln;
+    const by = o.y + o.pad + i * o.lineH;
+    if (L.hl) el("rect", { x: o.x + 5, y: by - 3, width: o.w - 10, height: o.lineH, rx: 4, class: "code-hl" }, cg);
+    text(cg, o.x + o.pad, by + 13, L.t, "code " + (L.cls || ""));
+  });
+  return o.y + h;
+}
+
+/* 一块面板：标题 + 若干行说明。lines: 字符串或 [文字, 类名] */
+function panel(g, x, y, w, h, title, lines, cls, delayIdx) {
+  const pg = group(g, "", delayIdx == null ? 0 : delayIdx);
+  el("rect", { x, y, width: w, height: h, rx: 12, class: "tok-pill " + (cls || "") }, pg);
+  text(pg, x + w / 2, y + 30, title, "tok-label sm " + (cls || ""), MID);
+  lines.forEach((ln, i) => {
+    const [s, c] = Array.isArray(ln) ? ln : [ln, ""];
+    text(pg, x + w / 2, y + 62 + i * 26, s, "caption " + c, MID);
+  });
+  return pg;
+}
+
+/* 可视化用的确定性「伪随机」数（只决定格子的颜色深浅，不代表任何实测值） */
+function pseudo(i, j) {
+  const s = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/* 一行小格子：代表一个向量（颜色只是示意） */
+function vecCells(g, x, y, n, cs, seed, hue) {
+  for (let k = 0; k < n; k++) {
+    const t = pseudo(seed, k);
+    el("rect", { x: x + k * cs, y, width: cs - 2, height: cs - 2, rx: 2,
+      fill: hue === "blue" ? `rgb(${50 + 40 * t},${90 + 70 * t},${140 + 90 * t})` : heat(0.2 + 0.7 * t) }, g);
+  }
+}
+
+/* 小标签 */
+function tag(g, x, y, s, cls) {
+  const w = s.length * 12 + 16;
+  el("rect", { x: x - w / 2, y: y - 15, width: w, height: 22, rx: 11, class: "tok-pill " + (cls || "hot") }, g);
+  text(g, x, y + 1, s, "vbar-tick", Object.assign({ fill: "#e7eaf2" }, MID));
+}
+
+const sci = (v, n) => (v === 0 ? "0" : v.toExponential(n == null ? 2 : n).replace("e-", "e−"));
+const pct = (v, n) => (v * 100).toFixed(n == null ? 1 : n) + "%";
+
+/* ---- 流水线条：每一幕在公式条上标出自己处在哪一段 ---- */
+
+const PIPE = ["文本", "token ID", "嵌入", "注意力", "Transformer 块 × 12", "logits", "损失", "反向 + 更新", "微调"];
+
+function pipe(on, note) {
+  const s = PIPE.map((p) => `<span class="stage${on === "all" || on.includes(p) ? " on" : ""}">${p}</span>`)
+    .join('<span class="sep">→</span>');
+  return `<span class="lab">流水线</span>${s}${note ? `<span class="note2">${note}</span>` : ""}`;
+}
+
+/* 幕的下标：章节之间互相跳转用 */
+const SC = { open: 0, A: 1, ch02: 2, ch03: 3, ch04: 4, ch05: 5, D: 6, ch06: 7, ch07: 8, E: 9, end: 10 };
+
+
+/* ============================================================
+   幕次内容：开场 → 附录 A → ch02 → ch03 → ch04 → ch05 → 附录 D → ch06 → ch07 → 附录 E → 总结
+   每一幕是一章，每一步对应 KNOWLEDGE_MAP.md 第 4 节的一行（或相邻的两行）
+   ============================================================ */
+
+const T = DATA.THREAD;
+const CAUSAL = DATA.words.map((_, i) => DATA.words.map((_, j) => j > i));
+
+const SCENES = [
+  /* ---------------------------------------------------------- 开场 */
+  {
+    nav: "开场",
+    title: "开场 · 一句话走完全书",
+    formula: pipe([], "整页跟着一句话走：Every effort moves you ___"),
+    steps: [
+      {
+        ms: 9000,
+        text: "整本书在做一件事：让模型看到 <span class='num'>Every effort moves you</span>，接出合理的下一个 token（词元）。同一个 GPT 架构，<b>参数随机时</b>它接出一串乱码；<b>加载 OpenAI 训练好的 GPT-2 权重后</b>，排第一的是 <span class='num'>forward</span>，概率 17.0%。两者之间差的，就是这本书的内容。",
+        draw(g) {
+          pills(g, [...T.pieces.map((t) => ({ t: showTok(t) })), { t: "?", hot: true }], { y: 30, h: 44, charW: 10, pad: 30, gap: 10 });
+          midCaption(group(g, "", 5), 104, "␣ 代表空格：GPT-2 把词前面的空格算进 token，␣effort 是一个 token（ch02 细讲）", "dim");
+          panel(g, 60, 130, 420, 270, "参数随机（ch04 刚搭好的 GPT）", [
+            ["贪心续写 6 个 token：", "dim"],
+            [`Every effort moves you ${T.randGen}`, "bad"],
+            "",
+            ["这句话的损失 10.78", "bad"],
+            ["≈ ln 50257 = 10.82：在 50257 个 token 里瞎猜", "dim"],
+          ], "bad", 5);
+          panel(g, 520, 130, 420, 270, "加载 GPT-2 权重（ch05）", [], "good", 6);
+          const rg = group(g, "", 7);
+          text(rg, 730, 190, "下一个 token 的概率：", "caption dim", MID);
+          hbars(rg, {
+            x: 640, y: 206, rowH: 30, barH: 18, maxW: 190, max: 0.2,
+            labels: T.nextLabels.slice(0, 3).map(showTok), values: T.temp["1"].slice(0, 3),
+            fmtVal: (v) => pct(v), cls: "good", hot: [0],
+          });
+          text(rg, 730, 330, "这句话的损失 6.65", "caption good", MID);
+          text(rg, 730, 356, "Every effort moves you forward.", "vbar-label", MID);
+          midCaption(g, 450, "中间差的：把文本变成数字 → 搭出模型 → 预训练；之后再用微调把它改成分类器和助手", "hot");
+        },
+      },
+      {
+        ms: 10000,
+        text: "路线分三段：<b>搭建模型</b>（ch02 ~ ch04）把文本变成数字、搭出 GPT；<b>预训练</b>（pretraining，ch05、附录 D）让它学会预测下一个 token；<b>微调</b>（fine-tuning，ch06、ch07、附录 E）用少量带标签（labeled）的数据把它改造成分类器和助手。附录 A 的 PyTorch 基础贯穿始终。<b>点任意一章可以直接跳过去。</b>",
+        draw(g, ui) {
+          const cols = [
+            { x: 60, head: "1 · 搭建模型", out: "能跑的 GPT，参数随机",
+              items: [["ch02 · 文本数据", "分词、BPE、滑动窗口、嵌入", SC.ch02],
+                      ["ch03 · 注意力", "Q / K / V、因果掩码、多头", SC.ch03],
+                      ["ch04 · GPT 模型", "LayerNorm、残差、Transformer 块", SC.ch04]] },
+            { x: 365, head: "2 · 预训练", out: "会续写的基础模型（base model）",
+              items: [["ch05 · 预训练", "交叉熵、训练循环、解码、GPT-2 权重", SC.ch05],
+                      ["附录 D · 训练技巧", "warmup、余弦衰减、裁剪、checkpoint", SC.D]] },
+            { x: 670, head: "3 · 微调", out: "分类器、按指令作答的助手",
+              items: [["ch06 · 分类微调", "换头、冻结、准确率", SC.ch06],
+                      ["ch07 · 指令微调", "提示模板、−100、LLM 评委", SC.ch07],
+                      ["附录 E · LoRA（正在学）", "低秩 A·B，只训练约 2%", SC.E, "doing"]] },
+          ];
+          cols.forEach((c, ci) => {
+            const hg = group(g, "", ci * 4);
+            text(hg, c.x + 135, 50, c.head, "tok-label hot", MID);
+            c.items.forEach(([t, s, idx, cls], k) => {
+              const bg = group(g, "clickable", ci * 4 + k + 1);
+              boxC(bg, c.x, 70 + k * 72, 270, 58, t, s, cls || "");
+              bg.addEventListener("click", () => gotoScene(idx));
+            });
+            text(group(g, "", ci * 4 + 3), c.x + 135, 300, "→ " + c.out, "caption good", MID);
+            if (ci < 2) arrowC(g, c.x + 274, 170, c.x + 301, 170);
+          });
+          const ag = group(g, "clickable", 12);
+          boxC(ag, 60, 330, 880, 54, "附录 A · PyTorch 基础", "张量、自动求导、nn.Module、DataLoader、训练循环 —— 贯穿全书", "");
+          ag.addEventListener("click", () => gotoScene(SC.A));
+          midCaption(g, 440, "下一步：三个阶段共用的「一步训练」", "hot");
+
+          ui.label("跳到：");
+          [["附录 A", SC.A], ["ch02", SC.ch02], ["ch03", SC.ch03], ["ch04", SC.ch04], ["ch05", SC.ch05],
+           ["附录 D", SC.D], ["ch06", SC.ch06], ["ch07", SC.ch07], ["附录 E", SC.E]]
+            .forEach(([lab, idx]) => ui.button(lab, () => gotoScene(idx)));
+        },
+      },
+      {
+        ms: 10000,
+        text: "三个阶段用的是<b>同一个训练步</b>（training step）：取一批数据（batch）→ 前向（forward pass）算出 logits → 交叉熵（cross-entropy）算损失（loss）→ <span class='num'>zero_grad()</span> 清掉旧梯度、<span class='num'>backward()</span> 求梯度（gradient）→ <span class='num'>optimizer.step()</span> 更新参数。各阶段只换三样东西：<b>数据、目标、训练哪些参数</b>。",
+        draw(g) {
+          const cx = 500, cy = 245, rx = 330, ry = 160;
+          const angles = [-90, -18, 54, 126, 198];
+          const P = angles.map((a) => [cx + rx * Math.cos((a * Math.PI) / 180), cy + ry * Math.sin((a * Math.PI) / 180)]);
+          const labels = [
+            ["① 取一批数据", "input / target"],
+            ["② 前向", "logits = model(x)"],
+            ["③ 损失", "cross_entropy(logits, y)"],
+            ["④ 反向", "zero_grad() + backward()"],
+            ["⑤ 更新", "optimizer.step()"],
+          ];
+          const ig = group(g, "", 0);
+          text(ig, cx, cy - 4, "反复执行", "tok-label hot", MID);
+          text(ig, cx, cy + 20, "每隔一段时间在验证集上算一次损失", "vbar-tick", MID);
+          P.forEach((p, i) => {
+            const q = P[(i + 1) % 5];
+            const dx = q[0] - p[0], dy = q[1] - p[1];
+            const lg = group(g, "", i + 1);
+            el("path", { d: `M ${p[0] + dx * 0.3} ${p[1] + dy * 0.3} L ${p[0] + dx * 0.7} ${p[1] + dy * 0.7}`,
+              class: "flow-link", "stroke-width": 2.4 }, lg);
+            boxC(lg, p[0] - 100, p[1] - 29, 200, 58, labels[i][0], labels[i][1], i === 2 ? "hot" : "");
+          });
+          midCaption(g, 480, "ch05 train_model_simple · ch06 train_classifier_simple · 附录 D train_model（+ warmup、余弦衰减、梯度裁剪）");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- 附录 A */
+  {
+    nav: "附录 A",
+    title: "附录 A · PyTorch 基础：后面每一章都在用的工具",
+    formula: pipe(["反向 + 更新"], "张量、自动求导、nn.Module、DataLoader、训练循环"),
+    steps: [
+      {
+        ms: 10000,
+        text: "张量（tensor）有三个属性：形状（shape）、数据类型（dtype）、设备（device）。全书最常见的形状是 <span class='num'>(batch, seq, dim)</span>，比如 ch04 的 <span class='num'>(2, 4, 768)</span>：2 句话、每句 4 个 token、每个 token 一个 768 维向量。3 维以上转置要用 <span class='num'>.mT</span>：<span class='num'>(2, 3, 4)</span> 的 <span class='num'>.T</span> 把全部维度倒过来，变成 <span class='num'>(4, 3, 2)</span>；<span class='num'>.mT</span> 只换最后两维，得到 <span class='num'>(2, 4, 3)</span>。",
+        draw(g) {
+          const ox = 150, oy = 200, cs = 28, nC = 8, nR = 4, dz = 36;
+          text(group(g, "", 0), ox, 90, "x.shape = (2, 4, 768)", "vbar-label");
+          for (let b = 1; b >= 0; b--) {
+            const sg = group(g, "", 2 - b);
+            for (let r = 0; r < nR; r++) {
+              for (let c = 0; c < nC; c++) {
+                el("rect", { x: ox + c * cs + b * dz, y: oy + r * cs - b * dz, width: cs - 3, height: cs - 3, rx: 3,
+                  fill: heat(0.15 + 0.6 * pseudo(r + 10 * b, c)), opacity: b ? 0.55 : 1 }, sg);
+              }
+            }
+          }
+          const lg = group(g, "", 3);
+          T.pieces.forEach((p, r) => text(lg, ox - 10, oy + r * cs + 18, showTok(p), "axis-label", END));
+          text(lg, ox + (nC * cs) / 2, oy + nR * cs + 20, "dim = 768（只画了 8 格）", "vbar-tick", MID);
+          text(lg, ox + nC * cs + dz + 8, oy - dz + 14, "batch = 2", "vbar-tick");
+          text(lg, ox - 10, oy - 16, "seq = 4", "vbar-tick", END);
+
+          const rg = group(g, "", 4);
+          caption(rg, 560, 100, "dtype：每个元素占几个字节", "hot");
+          [["int64 / float64", 8], ["float32", 4], ["bfloat16 / float16", 2]].forEach(([n, b], i) => {
+            text(rg, 700, 132 + i * 28, n, "axis-label", END);
+            el("rect", { x: 712, y: 120 + i * 28, width: b * 24, height: 16, rx: 3, class: "vbar" }, rg);
+            text(rg, 720 + b * 24, 132 + i * 28, b + " 字节", "vbar-tick");
+          });
+          const tg = group(g, "", 5);
+          caption(tg, 560, 260, ".T 和 .mT（x 的形状是 (2, 3, 4)）", "hot");
+          text(tg, 560, 292, "x.T  → (4, 3, 2)   全部维度倒过来", "vbar-label", { fill: "#e5646e" });
+          text(tg, 560, 318, "x.mT → (2, 4, 3)   只换最后两维", "vbar-label", { fill: "#62c48b" });
+          text(tg, 560, 350, "(2, 3, 4) @ (2, 4, 3) → (2, 3, 3)", "vbar-tick");
+          caption(group(g, "", 6), 560, 400, "device：cpu / mps；张量和模型要在同一个设备上");
+          midCaption(g, 470, "最容易卡的不是数学，而是形状：(2, 3) @ (3, 4) → (2, 4)", "hot");
+        },
+      },
+      {
+        ms: 11000,
+        text: "PyTorch 在前向时记下计算图（computational graph），<span class='num'>loss.backward()</span> 沿图反向、用链式法则（chain rule）算出每个参数的梯度——这就是反向传播（backpropagation）。附录 A 的单个神经元：手算 <span class='num'>dL/dw₁ = −0.0898</span>，自动求导（autograd）给出同一个数。<b>关键细节：梯度是累加（accumulate）的</b>，再 backward 一次，<span class='num'>w₁.grad</span> 变成 <span class='num'>−0.1797</span>。所以训练循环每一步都要先 <span class='num'>zero_grad()</span>。",
+        draw(g) {
+          const ig = group(g, "", 0);
+          caption(ig, 60, 58, "前向（forward）", "hot");
+          [["w₁ = 2.2", 80], ["x₁ = 1.1", 140], ["b = 0", 200]].forEach(([s, y]) => boxC(ig, 60, y, 120, 44, s, null, ""));
+          const ng = group(g, "", 1);
+          boxC(ng, 270, 130, 190, 64, "z = w₁·x₁ + b", "z = 2.42", "");
+          boxC(ng, 530, 130, 170, 64, "a = sigmoid(z)", "a = 0.9183", "");
+          boxC(ng, 770, 130, 190, 64, "L = BCE(a, y = 1)", "L = 0.0852", "hot");
+          arrowC(ng, 180, 102, 268, 150); arrowC(ng, 180, 162, 268, 162); arrowC(ng, 180, 222, 268, 176);
+          arrowC(ng, 460, 162, 528, 162); arrowC(ng, 700, 162, 768, 162);
+
+          const bg = group(g, "", 2);
+          caption(bg, 60, 290, "反向（backward）：链式法则", "good");
+          arrowC(bg, 860, 205, 860, 255, "good");
+          arrowC(bg, 860, 262, 620, 262, "good");
+          text(bg, 740, 252, "dL/dz = a − y = −0.0817", "vbar-label", Object.assign({ fill: "#62c48b" }, MID));
+          arrowC(bg, 610, 262, 370, 262, "good");
+          text(bg, 490, 284, "dL/dw₁ = dL/dz · x₁ = −0.0898", "vbar-label", Object.assign({ fill: "#62c48b" }, MID));
+          text(bg, 490, 304, "dL/db = dL/dz = −0.0817", "vbar-tick", MID);
+
+          const cg = group(g, "", 3);
+          boxC(cg, 60, 360, 260, 60, "第 1 次 backward", "w₁.grad = −0.0898", "");
+          arrowC(cg, 324, 390, 366, 390);
+          boxC(cg, 370, 360, 260, 60, "再 backward 一次", "w₁.grad = −0.1797（累加了）", "bad");
+          arrowC(cg, 634, 390, 676, 390);
+          boxC(cg, 680, 360, 260, 60, "optimizer.zero_grad()", "每一步开始先清掉旧梯度", "good");
+          midCaption(g, 470, "冻结参数（freeze）就是 requires_grad = False：这个参数不再求梯度（ch06、附录 E）");
+        },
+      },
+      {
+        ms: 11000,
+        text: "<span class='num'>nn.Module</span> 把参数和前向计算装在一起。线性层（linear layer）算 <span class='num'>y = x @ W.T + b</span>，权重存成 <span class='num'>(输出, 输入)</span>。附录 A 的 <span class='num'>NeuralNetwork(50, 3)</span>：50 → 30 → 20 → 3，参数 <span class='num'>(50·30+30) + (30·20+20) + (20·3+3) = 2213</span> 个。默认初始化（initialization）是 <span class='num'>U(−k, k)</span>，<span class='num'>k = 1/√输入数</span>。GPT-2 small 一共 73 个线性层：每块 6 个 × 12 块，加输出层。",
+        draw(g) {
+          const layers = [
+            { x: 140, n: 6, more: true, lab: "输入 50" },
+            { x: 380, n: 5, more: true, lab: "隐藏 30" },
+            { x: 620, n: 4, more: true, lab: "隐藏 20" },
+            { x: 860, n: 3, more: false, lab: "输出 3" },
+          ];
+          const ys = (L) => Array.from({ length: L.n }, (_, i) => 200 - ((L.n - 1) * 44) / 2 + i * 44);
+          const cg = group(g, "", 0);
+          for (let l = 0; l < 3; l++) {
+            ys(layers[l]).forEach((y1) => ys(layers[l + 1]).forEach((y2) => {
+              el("line", { x1: layers[l].x, y1, x2: layers[l + 1].x, y2, stroke: "#2f3a5a", "stroke-width": 1 }, cg);
+            }));
+          }
+          layers.forEach((L, li) => {
+            const lg = group(g, "", li + 1);
+            text(lg, L.x, 60, L.lab, "axis-label hot", MID);
+            ys(L).forEach((y) => el("circle", { cx: L.x, cy: y, r: 13, class: "tok-pill" + (li === 3 ? " hot" : "") }, lg));
+            if (L.more) text(lg, L.x, 340, "⋮", "tok-label", MID);
+          });
+          const info = [["Linear(50, 30)", "1,530 个", "k = 0.1414"], ["Linear(30, 20)", "620 个", "k = 0.1826"], ["Linear(20, 3)", "63 个", "k = 0.2236"]];
+          info.forEach((s, i) => {
+            const x = (layers[i].x + layers[i + 1].x) / 2;
+            const ig = group(g, "", 5 + i);
+            text(ig, x, 372, s[0], "vbar-label", MID);
+            text(ig, x, 392, s[1], "vbar-tick", MID);
+            text(ig, x, 410, s[2], "vbar-tick", MID);
+            if (i < 2) text(ig, layers[i + 1].x, 372, "ReLU", "caption dim", MID);
+          });
+          formula(group(g, "", 8), 500, 452, "y = x @ W.T + b      W.shape = (out, in)");
+          midCaption(g, 490, "合计 2,213 个参数 · GPT-2 small 有 73 个线性层（每块 6 个 × 12 块 + 输出层）", "hot");
+        },
+      },
+      {
+        ms: 11000,
+        text: "<span class='num'>Dataset</span> 回答「第 i 个样本是什么」，<span class='num'>DataLoader</span> 负责打乱（shuffle）、切成批（batch）。附录 A 的玩具数据 5 个样本、每批 2 个。<b>坑：遍历一次打乱的 DataLoader 会用掉全局随机数（global RNG）</b>——种子 123 之后直接 <span class='num'>torch.rand(1)</span> 是 0.2961，遍历一遍再取就变了；传自己的 <span class='num'>generator</span> 才不受影响。附录 D 的 checkpoint 要存随机数状态，就是这个原因。",
+        draw(g) {
+          const X = [[-1.2, 3.1], [-0.9, 2.9], [-0.5, 2.6], [2.3, -1.1], [2.7, -1.5]];
+          const yv = [0, 0, 0, 1, 1];
+          pills(g, X.map((x, i) => ({ t: `[${x[0]}, ${x[1]}] → ${yv[i]}`, cls: yv[i] ? "hot" : "" })), { y: 40, h: 40, charW: 8.6, pad: 18, gap: 12 });
+          const dg = group(g, "", 6);
+          arrowC(dg, 500, 88, 500, 118);
+          boxC(dg, 290, 122, 420, 48, "DataLoader(dataset, batch_size=2, shuffle=True)", null, "");
+          arrowC(dg, 500, 174, 500, 202);
+          pills(g, [{ t: "批 1：y = [1, 0]" }, { t: "批 2：y = [0, 0]" }, { t: "批 3：y = [1]" }],
+            { y: 206, h: 40, charW: 11, pad: 24, gap: 24, delay0: 7 });
+          midCaption(group(g, "", 10), 276, "多建一个 nn.Linear(2, 30) 再造 DataLoader：顺序变成 [0, 0]、[1, 1]、[0]——初始化也用了全局随机数", "bad");
+          midCaption(group(g, "", 11), 322, "torch.manual_seed(123) 之后，torch.rand(1) 取到：", "hot");
+          cardRow(group(g, "", 12), { y: 340, h: 84, items: [
+            { top: "直接取", value: "0.2961", sub: "基准" },
+            { top: "遍历一遍打乱的", value: "0.0740", sub: "被用掉了" },
+            { top: "遍历一遍不打乱的", value: "0.2517", sub: "也会用掉" },
+            { top: "传自己的 generator", value: "0.2961", sub: "不受影响", hot: true },
+          ] });
+          midCaption(g, 470, "所以 checkpoint 要存随机数状态（RNG state），接着训练时数据顺序才对得上（附录 D）");
+        },
+      },
+      {
+        ms: 11000,
+        text: "训练循环（training loop）就是开场那五步。附录 A 的小网络训练 6 步，损失 <span class='num'>0.75 → 0.65 → 0.44 → 0.13 → 0.03 → 0.00</span>，训练和测试准确率（accuracy）都是 1.0。保存只存参数（<span class='num'>state_dict</span>）：<span class='num'>.pth</span> 是 pickle，加载时能执行任意代码，所以 <span class='num'>torch.load</span> 默认 <span class='num'>weights_only=True</span>；safetensors 只存张量，同样的参数 3456 字节（.pth 5885 字节）。",
+        draw(g) {
+          codeBox(g, { x: 40, y: 50, w: 500, lines: [
+            { t: "model = NeuralNetwork(2, 2)", cls: "dim" },
+            { t: "optimizer = torch.optim.SGD(model.parameters(), lr=0.5)", cls: "dim" },
+            "for epoch in range(3):",
+            "    for x, y in train_loader:         # ① 一批数据",
+            { t: "        logits = model(x)              # ② 前向", hl: true },
+            { t: "        loss = F.cross_entropy(logits, y)  # ③", hl: true },
+            { t: "        optimizer.zero_grad()          # ④ 清梯度", hl: true },
+            { t: "        loss.backward()                #    反向", hl: true },
+            { t: "        optimizer.step()               # ⑤ 更新", hl: true },
+            { t: "save_file(model.state_dict(), \"model.safetensors\")", cls: "good" },
+          ] });
+          vbars(g, { x: 590, y: 90, w: 350, h: 190, labels: ["1", "2", "3", "4", "5", "6"],
+            values: [0.75, 0.65, 0.44, 0.13, 0.03, 0.0], max: 0.9, digits: 2, title: "每一步的训练损失" });
+          text(group(g, "", 8), 765, 330, "训练 / 测试准确率：1.0 / 1.0", "caption good", MID);
+          const fg = group(g, "", 9);
+          hbars(fg, { x: 690, y: 370, rowH: 32, barH: 18, maxW: 150, max: 6000,
+            labels: [".pth", ".safetensors"], values: [5885, 3456], fmtVal: (v) => v + " 字节", clsOf: (i) => (i ? "good" : "") });
+          midCaption(g, 478, "weights_only=True：只允许加载张量，挡住藏在 pickle 里的代码", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "后面几章的训练要快，附录 A 测了几样：GPU 是异步（asynchronous）的，计时前要 <span class='num'>synchronize</span>；bf16 <span class='num'>autocast</span> 加 <span class='num'>torch.compile</span>，GPT-2 small 一步训练从 885 ~ 915 ms 降到 318 ~ 349 ms（快 2.6 ~ 2.9 倍）。多进程训练（DistributedDataParallel，DDP）：每个进程拿不同的数据算梯度，all-reduce 求平均，所以各进程的参数始终一模一样（和单进程最大差 4.5e-08）。",
+        draw(g) {
+          hbars(g, { x: 190, y: 110, rowH: 52, barH: 24, maxW: 210, max: 950,
+            title: "GPT-2 small 一步训练（8 × 256，MPS）",
+            labels: ["eager fp32", "eager bf16", "compile fp32", "compile bf16"],
+            values: [900, 584.5, 687.5, 333.5],
+            fmtVal: (v, i) => ["885 ~ 915", "560 ~ 609", "658 ~ 717", "318 ~ 349"][i] + " ms",
+            clsOf: (i) => (i === 3 ? "good" : ""), hot: [3] });
+          caption(group(g, "", 5), 60, 345, "bf16：预测的下一个 token 85.21% 相同，");
+          caption(group(g, "", 5), 60, 367, "损失 3.8840 → 3.8933，几乎不变");
+
+          const dg = group(g, "", 6);
+          text(dg, 760, 60, "DDP（2 个进程，CPU + gloo）", "caption hot", MID);
+          boxC(dg, 575, 76, 170, 50, "rank 0", "样本 [2, 1, 4]", "");
+          boxC(dg, 775, 76, 170, 50, "rank 1", "样本 [0, 3, 2]", "");
+          arrowC(dg, 660, 130, 660, 168); arrowC(dg, 860, 130, 860, 168);
+          boxC(dg, 575, 172, 170, 44, "梯度 g₀", null, "");
+          boxC(dg, 775, 172, 170, 44, "梯度 g₁", null, "");
+          arrowC(dg, 660, 220, 720, 258); arrowC(dg, 860, 220, 800, 258);
+          boxC(dg, 600, 262, 320, 50, "all-reduce：(g₀ + g₁) / 2", "两个进程拿到同一个平均梯度", "hot");
+          arrowC(dg, 700, 316, 660, 352); arrowC(dg, 820, 316, 860, 352);
+          boxC(dg, 575, 356, 170, 44, "更新后的参数", null, "good");
+          boxC(dg, 775, 356, 170, 44, "更新后的参数", null, "good");
+          text(dg, 760, 428, "两边逐位相同；和单进程最大差 4.5e-08", "caption good", MID);
+          midCaption(g, 482, "Mac 上没有 NCCL，用 CPU + gloo 验证；CUDA 分支还没在 NVIDIA 机器上跑过（TODO）", "dim");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- ch02 */
+  {
+    nav: "ch02",
+    title: "ch02 · 文本数据：把字变成数",
+    formula: pipe(["文本", "token ID", "嵌入"], "模型只认数字：先切成 token，再查表变成向量"),
+    steps: [
+      {
+        ms: 11000,
+        text: "第一步是分词（tokenization）：把文本切成 token，每个不同的 token 在词表（vocabulary）里有一个编号（token ID）。ch02 先手写一个按词切的版本：the-verdict 的 20479 个字符切出 4690 个 token，不同的只有 1130 个，词表就是这 1130 个。<span class='num'>encode</span> 把文本变成编号，<span class='num'>decode</span> 变回来。<b>毛病</b>：词表外的词（如 <span class='num'>Hello</span>）直接报 <span class='num'>KeyError</span>。",
+        draw(g) {
+          text(group(g, "", 0), 500, 46, "\"It's the last he painted, you know,\" Mrs. Gisburn said with pardonable pride.", "vbar-label", MID);
+          arrowC(group(g, "", 1), 500, 58, 500, 84);
+          const toks = ["\"", "It", "'", "s", "the", "last", "he", "painted", ",", "you", "know", ",", "\""];
+          const ids = [1, 56, 2, 850, 988, 602, 533, 746, 5, 1126, 596, 5, 1];
+          pills(g, toks.map((t, i) => ({ t, sub: ids[i] })), { y: 92, h: 38, charW: 9, pad: 16, gap: 7, delay0: 1 });
+          text(group(g, "", 3), 500, 172, "token ID（词表里的编号）", "caption dim", MID);
+          cardRow(group(g, "", 4), { y: 200, h: 84, items: [
+            { top: "字符", value: "20479" },
+            { top: "token", value: "4690", sub: "平均 4.37 字符 / token" },
+            { top: "不同的 token", value: "1130", sub: "= 词表大小", hot: true },
+            { top: "GPT-2 的词表", value: "50257", sub: "约 44 倍" },
+          ] });
+          const bg = group(g, "", 6);
+          midCaption(bg, 340, "decode(encode(\"It's\")) → \"It' s\"：空格的信息丢了", "bad");
+          midCaption(bg, 370, "encode(\"Hello\") → KeyError：词表外的词没法编码", "bad");
+          midCaption(g, 440, "下一步：两个补丁——特殊 token 和 BPE", "hot");
+        },
+      },
+      {
+        ms: 11000,
+        text: "第一个补丁是特殊 token（special token）。<span class='num'>&lt;|unk|&gt;</span>（未知词，unknown token）把词表外的词都变成同一个编号——<span class='num'>Hello</span> 和 <span class='num'>palace</span> 都成了 1131，信息丢了。<span class='num'>&lt;|endoftext|&gt;</span> 放在两篇文档之间，免得模型把不相关的文本当成连续的。GPT-2 只保留后者，编号 <span class='num'>50256</span>——ch06 拿它填充（padding），ch07 拿它当结束符（end-of-text）。",
+        draw(g) {
+          const row1 = [["Hello", 1131, "bad"], [",", 5], ["do", 355], ["you", 1126], ["like", 628], ["tea", 975], ["?", 10], ["<|endoftext|>", 1130, "hot"]];
+          const row2 = [["In", 55], ["the", 988], ["sunlit", 956], ["terraces", 984], ["of", 722], ["the", 988], ["palace", 1131, "bad"], [".", 7]];
+          caption(group(g, "", 0), 60, 40, "手写分词器 V2（词表 1132 = 1130 + 2 个特殊 token）", "hot");
+          pills(g, row1.map(([t, id, c]) => ({ t, sub: id, cls: c || "" })), { y: 56, h: 38, charW: 9, pad: 18, gap: 8 });
+          pills(g, row2.map(([t, id, c]) => ({ t, sub: id, cls: c || "" })), { y: 138, h: 38, charW: 9, pad: 18, gap: 8, delay0: 8 });
+          const lg = group(g, "", 16);
+          caption(lg, 60, 246, "<|unk|> = 1131：Hello、zebra、quantum……全变成同一个编号", "bad");
+          caption(lg, 60, 272, "<|endoftext|> = 1130：分隔两篇不相关的文档", "hot");
+
+          caption(group(g, "", 17), 60, 330, "GPT-2（tiktoken）：词表里只有一个特殊 token，没有 <|unk|>", "hot");
+          pills(g, [{ t: "Hello", sub: 15496, cls: "good" }, { t: "<|endoftext|>", sub: 50256, cls: "hot" }],
+            { y: 346, h: 38, charW: 9, pad: 22, gap: 18, cx: 300, delay0: 18 });
+          const rg = group(g, "", 20);
+          caption(rg, 520, 362, "ch06：用 50256 把短信填充到等长", "good");
+          caption(rg, 520, 388, "ch07：用 50256 当结束符，教模型写完就停", "good");
+          midCaption(g, 470, "Hello 在 GPT-2 里有编号了——因为 BPE 能把任何词拆成认识的小块（下一步）", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "第二个补丁：GPT-2 用 BPE（byte pair encoding，字节对编码）。从 256 个字节出发，反复把最常一起出现的一对合并成新 token，合并 50000 次，再加 1 个特殊 token：<span class='num'>50257 = 256 + 50000 + 1</span>。生词拆成认识的小块，<b>永远不会有未知词</b>。注意空格也算进 token：<span class='num'>␣effort</span>（␣ 代表空格）是一个 token。我们这句话的编号是 <span class='num'>[6109, 3626, 6100, 345]</span>。",
+        draw(g) {
+          formula(group(g, "", 0), 500, 50, "50257 = 256 个字节 + 50000 次合并 + 1 个特殊 token");
+          const rows = [
+            ["akwirw ier", ["ak", "w", "ir", "w", "␣", "ier"], [461, 86, 343, 86, 220, 959], ""],
+            ["someunknownPlace", ["some", "unknown", "Place"], [11246, 34680, 27271], ""],
+            ["Every effort moves you", T.pieces.map(showTok), T.ids, "hot"],
+          ];
+          rows.forEach(([src, toks, ids, cls], r) => {
+            const y = 96 + r * 98;
+            const lg = group(g, "", 1 + r * 3);
+            text(lg, 300, y + 25, src + "  →", "vbar-label", END);
+            pills(g, toks.map((t, i) => ({ t, sub: ids[i], cls })), { y, h: 38, charW: 9.5, pad: 22, gap: 8, cx: 600, delay0: 2 + r * 3 });
+          });
+          const bg = group(g, "", 10);
+          midCaption(bg, 420, "同样 1015 的词表大小：按词切有 129 个未知词（13.0%），BPE 0 个；代价是 token 数 989 → 1462");
+          midCaption(g, 470, "␣ 代表空格：BPE 把词前面的空格算进 token，所以 tea 是两个 token，␣tea 是一个", "dim");
+        },
+      },
+      {
+        ms: 12000,
+        text: "训练样本怎么来：用滑动窗口（sliding window）截一段当输入（input），<b>目标（target）= 输入整体错开一位</b>。长度 4 的窗口里藏着 4 道「猜下一个 token」的题——这就是预训练的全部目标。<span class='num'>stride</span> 是窗口每次挪几格：the-verdict 的 5145 个 token，stride 1 / 2 / 4 / 8 分别切出 5141 / 2571 / 1286 / 643 个样本；stride 大于窗口时，有 token 从没当过输入。",
+        draw(g) {
+          const toks = [...T.pieces, T.next.piece];
+          const ids = [...T.ids, T.next.id];
+          const sx = (k) => 500 + (k - 2) * 124;
+          const tg = group(g, "", 0);
+          toks.forEach((t, k) => {
+            el("rect", { x: sx(k) - 56, y: 34, width: 112, height: 36, rx: 9, class: "tok-pill" }, tg);
+            text(tg, sx(k), 57, showTok(t), "tok-label sm", MID);
+          });
+          const xg = group(g, "", 1);
+          text(xg, sx(0) - 76, 121, "输入 x", "axis-label hot", END);
+          for (let k = 0; k < 4; k++) {
+            el("line", { x1: sx(k), y1: 72, x2: sx(k), y2: 98, class: "link faint", "stroke-width": 1.5 }, xg);
+            el("rect", { x: sx(k) - 56, y: 100, width: 112, height: 34, rx: 8, class: "tok-pill hot" }, xg);
+            text(xg, sx(k), 122, String(ids[k]), "tok-label sm hot", MID);
+          }
+          const yg = group(g, "", 2);
+          text(yg, sx(1) - 76, 183, "目标 y", "axis-label", Object.assign({ fill: "#62c48b" }, END));
+          for (let k = 1; k < 5; k++) {
+            el("line", { x1: sx(k), y1: 72, x2: sx(k), y2: 160, class: "link faint", "stroke-width": 1.5, "stroke-dasharray": "4 4" }, yg);
+            el("rect", { x: sx(k) - 56, y: 162, width: 112, height: 34, rx: 8, class: "tok-pill good" }, yg);
+            text(yg, sx(k), 184, String(ids[k]), "tok-label sm good", MID);
+          }
+          const qg = group(g, "", 3);
+          caption(qg, 70, 240, "同一个窗口里的 4 道题：", "hot");
+          for (let i = 0; i < 4; i++) {
+            const y = 270 + i * 34;
+            text(qg, 360, y, toks.slice(0, i + 1).join("").trim(), "vbar-tick", END);
+            text(qg, 374, y, "→", "axis-label");
+            text(qg, 396, y, showTok(toks[i + 1]), "vbar-label", { fill: "#62c48b" });
+          }
+          vbars(g, { x: 600, y: 270, w: 340, h: 130, labels: ["stride 1", "2", "4", "8"],
+            values: [5141, 2571, 1286, 643], digits: 0, max: 6000, title: "the-verdict 切出的样本数（窗口长 4）" });
+          midCaption(g, 488, "一个长度 L 的窗口同时包含 L 道「猜下一个 token」的题", "hot");
+        },
+      },
+      {
+        ms: 13000,
+        text: "编号只是名字，没有大小意义，要查表变成向量：词嵌入（token embedding）是一张 <span class='num'>50257 × 768</span> 的表，第 i 行就是编号 i 的向量；位置嵌入（positional embedding）是 <span class='num'>1024 × 768</span> 的表，第 p 行代表「第 p 个位置」。两者相加就是模型的输入，形状 <span class='num'>(1, 4, 768)</span>。<b>为什么要位置</b>：注意力本身不看顺序——没有位置嵌入时，把输入倒过来，输出只是跟着倒过来。两张表合计 39,383,808 个参数，占 GPT-2 的 31.6%。",
+        draw(g) {
+          const rowsY = [110, 170, 230, 290];
+          const tg = group(g, "", 0);
+          text(tg, 120, 72, "tok_emb：50257 × 768", "caption hot", MID);
+          el("rect", { x: 60, y: 84, width: 120, height: 270, rx: 6, class: "tok-pill" }, tg);
+          T.ids.forEach((id, r) => {
+            el("rect", { x: 62, y: rowsY[r], width: 116, height: 16, rx: 3, fill: "#4a3520", stroke: "#f2a65a" }, tg);
+            text(tg, 120, rowsY[r] + 12, "第 " + id + " 行", "vbar-tick", Object.assign({ fill: "#ffd9a8" }, MID));
+          });
+          text(tg, 120, 372, "（行的位置只是示意）", "vbar-tick", MID);
+
+          const vg = group(g, "", 1);
+          T.pieces.forEach((p, r) => {
+            arrowC(vg, 184, rowsY[r] + 8, 236, rowsY[r] + 8, "dim");
+            text(vg, 240, rowsY[r] - 4, showTok(p), "vbar-tick");
+            vecCells(vg, 240, rowsY[r] + 1, 8, 18, r + 1);
+          });
+          const pg = group(g, "", 2);
+          T.pieces.forEach((_, r) => {
+            text(pg, 409, rowsY[r] + 14, "+", "tok-label", MID);
+            text(pg, 430, rowsY[r] - 4, "位置 " + r, "vbar-tick");
+            vecCells(pg, 430, rowsY[r] + 1, 8, 18, 50 + r, "blue");
+            arrowC(pg, 640, rowsY[r] + 8, 580, rowsY[r] + 8, "dim");
+          });
+          text(pg, 700, 72, "pos_emb：1024 × 768", "caption info", MID);
+          el("rect", { x: 644, y: 84, width: 112, height: 270, rx: 6, class: "tok-pill" }, pg);
+          rowsY.forEach((y, r) => {
+            el("rect", { x: 646, y, width: 108, height: 16, rx: 3, fill: "#1e3550", stroke: "#6aa5e0" }, pg);
+            text(pg, 700, y + 12, "第 " + r + " 行", "vbar-tick", Object.assign({ fill: "#bcd8f5" }, MID));
+          });
+
+          const sg = group(g, "", 3);
+          arrowC(sg, 409, 316, 409, 340);
+          boxC(sg, 289, 344, 240, 48, "相加 → (1, 4, 768)", "送进注意力", "hot");
+          midCaption(g, 420, "两张表合计 39,383,808 个参数（38,597,376 + 786,432），占 GPT-2 124M 的 31.6%");
+          midCaption(g, 456, "不加位置嵌入：输入倒过来 → 输出只是跟着倒过来（True）；加上之后不再是（False）", "hot");
+          midCaption(g, 490, "上下文超过 1024 个 token：位置表越界，IndexError", "dim");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- ch03 */
+  {
+    nav: "ch03",
+    title: "ch03 · 注意力：让每个 token 看见前文",
+    formula: pipe(["注意力"], "softmax( mask( Q Kᵀ / √d_k ) ) V ——细节见深入版动画 attention-why.html"),
+    steps: [
+      {
+        ms: 11000,
+        text: "嵌入后的每个向量只描述 token 自己。注意力（attention）给每个 token 造一个新向量：按相关度给每个 token 一个权重，再加权求和。书里的玩具例子 <span class='num'>Your journey starts with one step</span>（每个词一个 3 维向量）：journey 和每个词做点积（dot product）得到分数，softmax 归一化成权重，加权和就是 journey 的上下文向量（context vector）<span class='num'>[0.4419, 0.6515, 0.5683]</span>。",
+        draw(g) {
+          pills(g, DATA.words.map((w, i) => ({ t: w, hot: i === 1 })), { y: 34, h: 38, fixedW: 120, gap: 14 });
+          vbars(g, { x: 70, y: 140, w: 560, h: 220, labels: DATA.words, values: DATA.weightsJourney,
+            digits: 4, max: 0.3, cls: "good", title: "journey 对每个词的注意力权重（和为 1）" });
+          const rg = group(g, "", 6);
+          caption(rg, 680, 170, "上下文向量（context vector）", "hot");
+          text(rg, 680, 202, "[0.4419, 0.6515, 0.5683]", "vbar-label");
+          caption(rg, 680, 236, "= Σⱼ 权重ⱼ · xⱼ");
+          caption(rg, 680, 262, "还是 3 维，但混进了全句的信息");
+          caption(rg, 680, 316, "形状：(6, 3) → 分数 (6, 6)", "dim");
+          caption(rg, 680, 340, "→ 权重 (6, 6) → 输出 (6, 3)", "dim");
+          formula(g, 500, 430, "分数 = 点积  →  权重 = softmax(分数)  →  输出 = Σ 权重 · 向量");
+          midCaption(g, 472, "进去 6 个向量，出来 6 个向量，每个都融进了上下文", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "最简版里没有可学的参数。加三个矩阵 <span class='num'>W_query</span>、<span class='num'>W_key</span>、<span class='num'>W_value</span>，把每个向量投影成查询（query）、键（key）、值（value），分数 = <span class='num'>q · k</span>，「该看谁」就能学了。再除以 <span class='num'>√d_k</span>：维度 d 越大，点积的标准差越大（d = 4 / 64 / 1024 / 4096 时是 1.98 / 8.01 / 31.90 / 64.18 ≈ √d），softmax 会饱和到接近 one-hot，梯度消失。",
+        draw(g) {
+          const fg = group(g, "", 0);
+          boxC(fg, 150, 40, 160, 44, "X  (6, d_in)", null, "");
+          [["Q = X W_q", 50], ["K = X W_k", 175], ["V = X W_v", 300]].forEach(([s, x]) => {
+            arrowC(fg, 230, 88, x + 55, 128);
+            boxC(fg, x, 132, 110, 44, s, null, "hot");
+          });
+          arrowC(fg, 105, 180, 150, 226); arrowC(fg, 230, 180, 190, 226);
+          boxC(fg, 50, 230, 250, 46, "分数 = Q Kᵀ / √d_k", null, "");
+          arrowC(fg, 175, 280, 175, 316); arrowC(fg, 355, 180, 355, 316);
+          boxC(fg, 50, 320, 360, 46, "softmax(分数) · V", null, "good");
+          caption(fg, 50, 404, "W_q、W_k、W_v 是可学的参数：「该看谁」交给训练");
+          vbars(g, { x: 470, y: 120, w: 220, h: 200, labels: ["4", "64", "1024", "4096"], values: DATA.sqrtD.rawTop,
+            max: 1.1, digits: 3, cls: "bad", title: "不缩放：最大的权重" });
+          vbars(g, { x: 720, y: 120, w: 220, h: 200, labels: ["4", "64", "1024", "4096"], values: DATA.sqrtD.scaledTop,
+            max: 1.1, digits: 3, cls: "good", title: "÷ √d_k 后" });
+          const cg = group(g, "", 6);
+          text(cg, 705, 372, "维度 d", "vbar-tick", MID);
+          text(cg, 705, 404, "std(q·k) = 1.98 / 8.01 / 31.90 / 64.18 ≈ √d", "caption", MID);
+          midCaption(g, 470, "不缩放：d 越大越接近 one-hot，最大权重的梯度从 0.404 塌到 0.021", "bad");
+        },
+      },
+      {
+        ms: 12000,
+        text: "GPT 训练时每个位置都在猜下一个 token，不能偷看答案。因果掩码（causal mask）把对角线以上的分数填成 −∞，softmax 后未来的权重精确为 0，每一行仍然和为 1。实测：只改最后一个词，前 5 个位置的输出变化量都是 0.000000。dropout 在训练时再随机丢掉一部分权重，减轻过拟合（overfitting）。",
+        draw(g) {
+          grid(g, { x: 140, y: 100, cw: 52, ch: 52, values: DATA.causalWeights, rowLabels: DATA.words, colLabels: DATA.words,
+            mask: (i, j) => CAUSAL[i][j], maskText: "0", digits: 3, title: "因果掩码后的注意力权重（每行和为 1）" });
+          vbars(g, { x: 560, y: 150, w: 380, h: 170, labels: DATA.words, values: DATA.leakMasked, max: 0.2, digits: 3,
+            clsOf: (i) => (i === 5 ? "bad" : "good"), title: "只改最后一个词 step：每个位置输出的变化量" });
+          const cg = group(g, "", 7);
+          caption(cg, 560, 390, "前 5 个位置完全不受影响：它们看不见 step", "good");
+          caption(cg, 560, 416, "所以一段文本的每个位置可以同时训练（ch02 的「L 道题」）");
+          midCaption(g, 480, "斜线格 = 被掩码遮住的未来位置：分数填 −∞，softmax 后正好是 0", "dim");
+        },
+      },
+      {
+        ms: 13000,
+        text: "一组 Q / K 只能按一种标准打分。多头注意力（multi-head attention）把 768 维切成 12 个头（head）、每头 64 维，各算各的注意力，拼接（concat）后用 <span class='num'>out_proj</span> 混合。实现上不是 12 个模块，而是一次矩阵乘法加 reshape：<span class='num'>(b, n, 768) → (b, n, 12, 64) → (b, 12, n, 64)</span>，算完再变回去。GPT-2 一层注意力 2,360,064 个参数。四个设计决策各自为什么存在，见深入版动画。",
+        draw(g, ui) {
+          const shapes = [
+            ["(b, n, 768)", "输入"], ["(b, n, 12, 64)", "Q / K / V 拆成 12 个头"], ["(b, 12, n, 64)", "交换维度，头放到前面"],
+            ["(b, 12, n, n)", "每个头一张分数矩阵"], ["(b, n, 768)", "拼接 + out_proj"],
+          ];
+          shapes.forEach(([s, d], i) => {
+            const lg = group(g, "", i);
+            const y = 40 + i * 86;
+            boxC(lg, 50, y, 230, 54, s, d, i === 4 ? "hot" : "");
+            if (i < shapes.length - 1) arrowC(lg, 165, y + 56, 165, y + 84);
+          });
+          const hg = group(g, "", 5);
+          text(hg, 640, 50, "12 个头，各自一种「看法」（示意）", "caption hot", MID);
+          for (let h = 0; h < 12; h++) {
+            const gx = 390 + (h % 4) * 128, gy = 70 + Math.floor(h / 4) * 112;
+            text(hg, gx + 48, gy + 12, "头 " + (h + 1), "vbar-tick", MID);
+            for (let i = 0; i < 5; i++) {
+              for (let j = 0; j <= i; j++) {
+                el("rect", { x: gx + 20 + j * 12, y: gy + 22 + i * 12, width: 10, height: 10, rx: 2,
+                  fill: heat(0.15 + 0.85 * pseudo(h * 7 + i, j)) }, hg);
+              }
+            }
+          }
+          const cg = group(g, "", 6);
+          caption(cg, 390, 420, "768 = 12 头 × 64 维 · 一层注意力 2,360,064 个参数");
+          caption(cg, 390, 446, "上下文 1024 时，分数矩阵 12 × 1024 × 1024 = 12,582,912 个数");
+          caption(cg, 390, 480, "格子的颜色只是示意，不是实测的权重", "dim");
+          ui.label("深入：");
+          ui.button("注意力的四个设计决策（逐步动画）→", () => { window.location.href = "attention-why.html"; });
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- ch04 */
+  {
+    nav: "ch04",
+    title: "ch04 · GPT 模型：把积木搭起来",
+    formula: pipe(["嵌入", "注意力", "Transformer 块 × 12", "logits"], "只有进出口的形状会变，中间一直是 (b, n, 768)"),
+    steps: [
+      {
+        ms: 12000,
+        text: "把两句话 <span class='num'>Every effort moves you</span> 和 <span class='num'>Every day holds a</span> 一起送进去，形状 <span class='num'>(2, 4)</span>。嵌入后变成 <span class='num'>(2, 4, 768)</span>，经过 12 个 Transformer 块和最后的 LayerNorm，<b>形状始终不变</b>——所以能堆任意多层。输出层（output layer）把 768 维映射到词表大小，得到 logits <span class='num'>(2, 4, 50257)</span>：每个位置给 50257 个 token 各打一个分。参数还是随机的：softmax 后最大概率只有 3.26e-4（均匀分布是 1.99e-5），没有明确偏好。",
+        draw(g) {
+          const stack = [
+            ["token ID", "(2, 4)", ""],
+            ["tok_emb + pos_emb → dropout", "(2, 4, 768)", ""],
+            ["Transformer 块 × 12", "(2, 4, 768)", "hot"],
+            ["final_norm（LayerNorm）", "(2, 4, 768)", ""],
+            ["out_head：Linear(768, 50257)", "(2, 4, 50257) = logits", ""],
+            ["softmax → 下一个 token 的概率", "最大 3.26e-4（均匀分布 1.99e-5）", "bad"],
+          ];
+          stack.forEach(([t, s, c], i) => {
+            const lg = group(g, "", i);
+            const y = 26 + i * 80;
+            boxC(lg, 310, y, 380, 56, t, s, c);
+            if (i < stack.length - 1) arrowC(lg, 500, y + 58, 500, y + 78);
+          });
+          const ig = group(g, "", 6);
+          caption(ig, 40, 60, "输入（一批 2 句）", "hot");
+          text(ig, 40, 88, "Every effort moves you", "vbar-label");
+          text(ig, 40, 108, "[6109, 3626, 6100, 345]", "vbar-tick");
+          text(ig, 40, 140, "Every day holds a", "vbar-label");
+          text(ig, 40, 160, "[6109, 1110, 6622, 257]", "vbar-tick");
+          const cg = group(g, "", 7);
+          caption(cg, 730, 60, "GPT_CONFIG_124M", "hot");
+          [["vocab_size", "50257"], ["context_length", "1024"], ["emb_dim", "768"], ["n_heads", "12（每头 64 维）"],
+           ["n_layers", "12"], ["drop_rate", "0.1"]].forEach(([k, v], i) => {
+            text(cg, 730, 90 + i * 24, k, "vbar-tick");
+            text(cg, 860, 90 + i * 24, v, "vbar-label");
+          });
+          caption(cg, 730, 260, "改形状只要改配置：");
+          caption(cg, 730, 282, "medium / large / xl 是同一份代码");
+          caption(cg, 730, 330, "dropout（drop_rate 0.1）：", "hot");
+          caption(cg, 730, 352, "训练时随机清零 10% 的数，");
+          caption(cg, 730, 374, "留下的 ×1/0.9，期望不变；");
+          caption(cg, 730, 396, "eval() 时什么都不做，形状不变");
+        },
+      },
+      {
+        ms: 11000,
+        text: "LayerNorm 把每个 token 的向量调成均值 0、方差 1，再乘可学的 <span class='num'>scale</span>、加 <span class='num'>shift</span>（768 + 768 = 1,536 个参数）。为什么需要：把 12 层 <span class='num'>Linear(768, 768) + ReLU</span> 叠起来，激活（activation）的标准差逐层塌缩，到第 12 层只剩 1.90e-5；每层后加 LayerNorm，始终是 1.000。",
+        draw(g) {
+          const v = vbars(g, { x: 80, y: 110, w: 520, h: 260, labels: ["第 1 层", "第 2 层", "第 4 层", "第 6 层", "第 9 层", "第 12 层"],
+            values: [0.341, 0.139, 0.0234, 4.02e-3, 2.76e-4, 1.9e-5], log: [1e-6, 3], cls: "bad",
+            fmtVal: (x) => (x >= 0.01 ? fmt(x, 3) : sci(x)), title: "12 层 Linear(768, 768) + ReLU：激活的标准差（对数刻度）" });
+          const lg = group(g, "", 7);
+          const y1 = v.yOf(1.0);
+          el("line", { x1: 80, y1, x2: 600, y2: y1, stroke: "#62c48b", "stroke-width": 2.5, "stroke-dasharray": "7 5" }, lg);
+          text(lg, 610, y1 + 4, "每层后加 LayerNorm：始终 1.000", "caption good");
+          const rg = group(g, "", 8);
+          caption(rg, 640, 190, "对每个 token 的 768 维各自做：");
+          caption(rg, 640, 216, "减均值、除以标准差 → 均值 0、方差 1");
+          caption(rg, 640, 250, "再乘 scale、加 shift：1,536 个参数");
+          caption(rg, 640, 284, "ε 防止除以 0：常数向量不加 ε 会得到 nan", "dim");
+          formula(g, 500, 440, "LayerNorm(x) = scale · (x − 均值) / √(方差 + ε) + shift");
+          midCaption(g, 480, "LayerNorm 管尺度：不管前面叠了多少层，送给下一层的数都在同一个量级", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "前馈网络（feed-forward network）对每个 token 单独加工：<span class='num'>768 → 3072 → 768</span>，中间用 GELU 激活。GELU 和 ReLU 的区别在负半轴：x = −1 时 GELU 是 −0.1588、梯度 −0.0830，ReLU 的梯度是 0。没有激活函数，两个线性层能合并成一个（最大差 1.4e-6）；有 GELU 就合并不了（最大差 0.40）。分工：<b>注意力在 token 之间交换信息，前馈网络对每个 token 的向量做非线性加工</b>。",
+        draw(g) {
+          const gelu = (x) => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)));
+          const xs = Array.from({ length: 61 }, (_, i) => -3 + i * 0.1);
+          lineChart(g, { x: 70, y: 70, w: 380, h: 300, xMin: -3, xMax: 3, yMin: -0.5, yMax: 3,
+            xTicks: [-3, -2, -1, 0, 1, 2, 3].map((v) => [v, String(v).replace("-", "−")]), yTicks: [0, 1, 2, 3],
+            title: "GELU（tanh 近似）vs ReLU",
+            series: [
+              { xs, values: xs.map((x) => Math.max(0, x)), color: "#46527a", width: 2, dash: "6 5", label: "ReLU", labelDy: -6 },
+              { xs, values: xs.map(gelu), color: "#f2a65a", width: 3, label: "GELU", labelDy: 14 },
+            ],
+            marks: [{ x: -1, y: -0.1588, label: "GELU(−1) = −0.1588", dx: 0, dy: -16, anchor: "middle" }],
+          });
+          const fg = group(g, "", 4);
+          text(fg, 720, 56, "前馈网络（每个 token 单独过）", "caption hot", MID);
+          boxC(fg, 580, 72, 280, 52, "Linear(768, 3072)", "2,362,368 个参数", "");
+          arrowC(fg, 720, 126, 720, 146);
+          boxC(fg, 640, 150, 160, 40, "GELU", null, "hot");
+          arrowC(fg, 720, 192, 720, 212);
+          boxC(fg, 580, 216, 280, 52, "Linear(3072, 768)", "2,360,064 个参数", "");
+          const cg = group(g, "", 5);
+          caption(cg, 540, 316, "先扩 4 倍到 3072 维，再压回 768 维");
+          caption(cg, 540, 342, "共 4,722,432 个参数，是注意力（2,360,064）的 2 倍");
+          caption(cg, 540, 368, "去掉 GELU：两层合成一层（最大差 1.4e−6）", "bad");
+          caption(cg, 540, 394, "有 GELU：合并不了（最大差 0.40）", "good");
+          midCaption(g, 470, "注意力在 token 之间交换信息，前馈网络对每个 token 的向量做非线性加工", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "残差连接（residual connection）把输入直接加到输出上：<span class='num'>x = x + F(x)</span>，反向时梯度可以沿这条捷径（shortcut）直达前面的层。书里的 5 层网络，第 1 层的平均梯度：没有捷径 2.0174e-04，有捷径 0.2217，差一千倍。但只有捷径时，层数一多会爆炸；再加 LayerNorm（Pre-LN）才稳——<b>捷径管梯度不消失，LayerNorm 管尺度不失控</b>。",
+        draw(g) {
+          const labs = ["第 1 层", "第 2 层", "第 3 层", "第 4 层", "第 5 层"];
+          const f = (v) => (v >= 0.01 ? fmt(v, 3) : sci(v, 1));
+          vbars(g, { x: 60, y: 74, w: 400, h: 200, labels: labs, log: [1e-5, 5], cls: "bad", fmtVal: f,
+            values: [2.0174e-4, 1.2011e-4, 7.152e-4, 1.3989e-3, 5.0496e-3], title: "没有捷径：每层的平均梯度（对数刻度）" });
+          vbars(g, { x: 540, y: 74, w: 400, h: 200, labels: labs, log: [1e-5, 5], cls: "good", fmtVal: f,
+            values: [0.2217, 0.2069, 0.329, 0.2666, 1.3259], title: "有捷径" });
+          caption(group(g, "", 6), 60, 346, "宽 16 的网络，第 0 层梯度的中位数（5 个种子）：", "hot");
+          table(g, { y: 372, rowH: 28, x0: 60, x1: 940,
+            cols: [{ x: 70, head: "结构" }, { x: 470, head: "5 层", anchor: "middle" }, { x: 640, head: "80 层", anchor: "middle" }, { x: 760, head: "结果" }],
+            rows: [["没有捷径", "4.59e−05", "0", "梯度消失"], ["只有捷径", "3.14e−02", "9.67e+10", "梯度爆炸"], ["捷径 + LayerNorm（Pre-LN）", "6.73e−02", "1.53e−02", "稳定"]],
+            cellCls: (r, c) => (c === 3 ? "caption " + (r === 2 ? "good" : "bad") : c === 0 ? "caption" : "vbar-label") });
+          midCaption(g, 508, "捷径管梯度不消失，LayerNorm 管尺度不失控", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "一个 Transformer 块（Transformer block）：<span class='num'>x = x + Dropout(Attention(LayerNorm(x)))</span>，再 <span class='num'>x = x + Dropout(FFN(LayerNorm(x)))</span>。LayerNorm 放在子层前面，叫 Pre-LN（GPT-2 的做法）。参数 2,360,064（注意力）+ 4,722,432（前馈）+ 3,072（两个 LayerNorm）= 7,085,568。和 PyTorch 的 <span class='num'>nn.TransformerEncoderLayer(norm_first=True)</span> 对照，最大差 9.5e-7。",
+        draw(g) {
+          const cy = 255;
+          const mg = group(g, "", 0);
+          caption(mg, 60, 60, "Pre-LN：LayerNorm 放在子层前面（GPT-2 的做法）", "hot");
+          caption(mg, 60, 86, "进去 (b, n, 768)，出来还是 (b, n, 768)", "dim");
+          text(mg, 50, cy + 5, "x", "tok-label hot", MID);
+          const boxes = [[80, 90, "LayerNorm₁", ""], [190, 140, "多头注意力", "hot"], [350, 80, "Dropout", ""],
+                         [500, 90, "LayerNorm₂", ""], [610, 140, "前馈网络", "hot"], [770, 80, "Dropout", ""]];
+          boxes.forEach(([x, w, t, c], i) => {
+            const bg = group(g, "", 1 + i);
+            boxC(bg, x, cy - 25, w, 50, t, null, c);
+          });
+          const ag = group(g, "", 7);
+          [[60, 78], [170, 188], [330, 348], [430, 448], [480, 498], [590, 608], [750, 768], [850, 868]]
+            .forEach(([a, b]) => arrowC(ag, a, cy, b, cy));
+          [465, 885].forEach((x) => {
+            el("circle", { cx: x, cy, r: 15, class: "tok-pill good" }, ag);
+            text(ag, x, cy + 6, "+", "tok-label good", MID);
+          });
+          text(ag, 930, cy + 5, "→", "tok-label", MID);
+          const sk = group(g, "", 8);
+          el("path", { d: `M 66 ${cy} L 66 175 L 465 175 L 465 236`, class: "flow-link good", "stroke-width": 2.4 }, sk);
+          el("path", { d: `M 487 ${cy} L 487 175 L 885 175 L 885 236`, class: "flow-link good", "stroke-width": 2.4 }, sk);
+          text(sk, 265, 166, "捷径（shortcut）", "caption good", MID);
+          text(sk, 686, 166, "捷径（shortcut）", "caption good", MID);
+          const pg = group(g, "", 9);
+          [[125, "1,536"], [260, "2,360,064"], [545, "1,536"], [680, "4,722,432"]].forEach(([x, s]) => text(pg, x, cy + 46, s, "vbar-tick", MID));
+          const fg = group(g, "", 10);
+          formula(fg, 500, 360, "x = x + Dropout(Attention(LayerNorm₁(x)))");
+          formula(fg, 500, 388, "x = x + Dropout(FFN(LayerNorm₂(x)))");
+          midCaption(g, 440, "一个块 7,085,568 个参数；12 个块共 85,026,816 个");
+          midCaption(g, 474, "和 nn.TransformerEncoderLayer(norm_first=True) 对照：最大差 9.5e−7", "good");
+        },
+      },
+      {
+        ms: 12000,
+        text: "整个 GPTModel：163,009,536 个参数。最大的两块是词嵌入和输出层，各 38,597,376 个（50257 × 768）。GPT-2 让输出层和词嵌入共用同一个矩阵（权重共享，weight tying），只算一份：124,412,160；再加上 Q / K / V 的偏置（bias），就是官方的 124,439,808——「124M」就是这么来的。float32 下约 621.83 MB。",
+        draw(g) {
+          const total = 163009536, W = 880, x0 = 60;
+          const parts = [
+            ["tok_emb", 38597376, "hot"], ["pos_emb", 786432, ""], ["12 个 Transformer 块", 85026816, ""],
+            ["final_norm", 1536, ""], ["out_head", 38597376, "hot"],
+          ];
+          const drawBar = (y, tied) => {
+            let x = x0;
+            parts.forEach(([n, c, cls], i) => {
+              const w = Math.max((c / total) * W, 1.5);
+              const sg = group(g, "", i + (tied ? 6 : 0));
+              const isOut = i === 4;
+              const k = tied && isOut ? "frozen" : cls;
+              el("rect", { x, y, width: w, height: 46, rx: 4, class: "tok-pill " + k }, sg);
+              if (w > 100) {
+                const lab = tied && isOut ? "与 tok_emb 共用" : tied && i === 0 ? "tok_emb = out_head" : n;
+                text(sg, x + w / 2, y + 20, lab, "tok-label sm " + k, MID);
+                text(sg, x + w / 2, y + 38, tied && isOut ? "不再单独算" : c.toLocaleString("en-US"), "vbar-tick", MID);
+              }
+              x += w;
+            });
+          };
+          caption(group(g, "", 0), 60, 100, "GPTModel(GPT_CONFIG_124M)：163,009,536 个参数", "hot");
+          drawBar(114, false);
+          const lg = group(g, "", 5);
+          text(lg, 270, 182, "↑ pos_emb 786,432", "vbar-tick", MID);
+          text(lg, 732, 182, "↑ final_norm 1,536", "vbar-tick", MID);
+          caption(group(g, "", 6), 60, 232, "权重共享（weight tying）：输出层直接用 tok_emb → 124,412,160", "good");
+          drawBar(246, true);
+          cardRow(group(g, "", 12), { y: 330, h: 84, items: [
+            { top: "+ Q/K/V 偏置", value: "124,439,808", sub: "官方 GPT-2「124M」", hot: true },
+            { top: "float32 大小", value: "621.83 MB" },
+            { top: "medium", value: "354,823,168" },
+            { top: "large", value: "774,030,080" },
+            { top: "xl", value: "1,557,611,200" },
+          ] });
+          midCaption(g, 470, "四个尺寸是同一份代码，只改 emb_dim / n_layers / n_heads", "dim");
+        },
+      },
+      {
+        ms: 12000,
+        text: "生成（generation）是一个循环：把序列喂进模型，取最后一个位置的 logits，选分数最大的 token（贪心解码，greedy decoding），接到末尾，再喂进去——这叫自回归（autoregressive）。随机参数的模型从 <span class='num'>Hello, I am</span> 出发，6 步得到 <span class='num'>Hello, I am Featureiman Byeswickattribute argue</span>：每步选中的 token 概率只有 1.39e-4 ~ 2.80e-4，比均匀分布只高 7 ~ 14 倍。<b>模型会用了，还不会说话：参数需要训练。</b>",
+        draw(g) {
+          const lg = group(g, "", 0);
+          boxC(lg, 60, 40, 170, 50, "当前序列", "(1, n)", "");
+          arrowC(lg, 234, 65, 266, 65);
+          boxC(lg, 270, 40, 170, 50, "GPTModel", "(1, n, 50257)", "");
+          arrowC(lg, 444, 65, 476, 65);
+          boxC(lg, 480, 40, 190, 50, "logits[:, −1, :]", "只看最后一个位置", "");
+          arrowC(lg, 674, 65, 706, 65);
+          boxC(lg, 710, 40, 200, 50, "argmax（贪心）", "分数最大的 token", "hot");
+          el("path", { d: "M 810 94 L 810 122 L 145 122 L 145 98", class: "flow-link", "stroke-width": 2 }, lg);
+          text(lg, 478, 140, "接到末尾，再来一次", "caption hot", MID);
+          const prompt = [["Hello", 15496], [",", 11], ["␣I", 314], ["␣am", 716]];
+          const gen = [["␣Feature", 27018, "2.05e−4"], ["iman", 24086, "2.49e−4"], ["␣Bye", 47843, "2.11e−4"],
+                       ["swick", 30961, "2.80e−4"], ["attribute", 42348, "1.39e−4"], ["␣argue", 7267, "2.53e−4"]];
+          pills(g, [...prompt.map(([t, id]) => ({ t, sub: id })), ...gen.map(([t, id, p]) => ({ t, sub: id, sub2: p, hot: true, sub2Cls: "vbar-label" }))],
+            { y: 190, h: 40, charW: 9, pad: 18, gap: 8, delay0: 1 });
+          const cg = group(g, "", 12);
+          text(cg, 175, 290, "提示（prompt）", "caption dim", MID);
+          text(cg, 640, 300, "↑ 每一步选中的概率", "caption", MID);
+          midCaption(g, 350, "均匀分布是 1.99e−5：随机参数下每个 token 都差不多，接出来的是乱码", "bad");
+          midCaption(g, 384, "argmax(softmax(x)) = argmax(x)：贪心解码其实不用算 softmax", "dim");
+          midCaption(g, 412, "上下文超过 1024 个 token：位置表越界，IndexError", "dim");
+          midCaption(g, 466, "模型会用了，还不会说话：参数需要训练（ch05）", "hot");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- ch05 */
+  {
+    nav: "ch05",
+    title: "ch05 · 预训练：学会预测下一个 token",
+    formula: pipe(["logits", "损失", "反向 + 更新"], "损失 = 平均( −ln p(正确的下一个 token) )"),
+    steps: [
+      {
+        ms: 12000,
+        text: "怎么衡量「猜得好不好」：看模型给<b>正确的下一个 token</b> 多少概率 p，取 −ln p，所有位置平均，就是交叉熵（cross-entropy）。p 越接近 1，损失越接近 0。下面是加载 GPT-2 后 <span class='num'>Every effort moves you forward</span> 的 4 道题：最后一题看到完整的前文，给 forward 0.1702，−ln p = 1.77。4 道题平均 6.65；参数随机的模型是 10.78，约等于 ln 50257 = 10.82——在 50257 个里瞎猜。",
+        draw(g) {
+          const hg = group(g, "", 0);
+          text(hg, 320, 56, "前文", "axis-label hot", END);
+          text(hg, 345, 56, "正确答案", "axis-label hot");
+          text(hg, 520, 56, "p", "axis-label hot", MID);
+          text(hg, 600, 56, "−ln p（这一题的损失）", "axis-label hot");
+          T.ce.forEach((c, i) => {
+            const y = 96 + i * 44;
+            const rg = group(g, "", i + 1);
+            text(rg, 320, y, c.ctx, "vbar-label", END);
+            text(rg, 345, y, "→ " + showTok(c.tgt), "vbar-label", { fill: "#62c48b" });
+            text(rg, 520, y, c.p < 1e-4 ? sci(c.p, 1) : fmt(c.p, 4), "vbar-label", MID);
+            el("rect", { x: 600, y: y - 15, width: (c.nll / 13) * 260, height: 20, rx: 4, class: "vbar grow" }, rg);
+            text(rg, 610 + (c.nll / 13) * 260, y, fmt(c.nll, 2), "vbar-label");
+          });
+          cardRow(group(g, "", 6), { y: 290, h: 84, items: [
+            { top: "加载 GPT-2", value: fmt(T.lossPretrained, 2), sub: "4 道题的平均", hot: true },
+            { top: "参数随机", value: fmt(T.lossRandom, 2), sub: "几乎是瞎猜" },
+            { top: "ln 50257", value: fmt(T.lnVocab, 2), sub: "均匀乱猜的损失" },
+          ] });
+          midCaption(g, 430, "PyTorch 一行：F.cross_entropy(logits.flatten(0, 1), targets.flatten())", "dim");
+          midCaption(g, 470, "训练要做的，就是调参数让这个数变小", "hot");
+        },
+      },
+      {
+        ms: 11000,
+        text: "损失是一个对数，不太直观。困惑度（perplexity）= e^损失，可以读成「<b>有效词表大小</b>」：损失 0.6931 相当于二选一，4.6052 相当于在 100 个里猜，10.8249 就是在全部 50257 个里均匀乱猜。ch05 在 the-verdict 上从零训练的模型：训练集 1.4、验证集 656；加载 GPT-2 后验证集 35.2。",
+        draw(g) {
+          cardRow(group(g, "", 0), { y: 50, h: 90, items: [
+            { top: "损失 0", value: "困惑度 1", sub: "必然猜中" },
+            { top: "损失 0.6931", value: "2", sub: "二选一" },
+            { top: "损失 4.6052", value: "100", sub: "100 个里猜" },
+            { top: "损失 10.8249", value: "50257", sub: "全词表乱猜", hot: true },
+          ] });
+          hbars(g, { x: 330, y: 220, rowH: 44, barH: 24, maxW: 440, log: [1, 1e5],
+            title: "the-verdict 上的困惑度（对数刻度）",
+            labels: ["参数随机（训练前）", "从零训练 · 验证集", "从零训练 · 训练集", "加载 GPT-2 · 验证集"],
+            values: [48725.8, 656.1, 1.4, 35.2], fmtVal: (v) => String(v),
+            clsOf: (i) => ["dim", "bad", "", "good"][i], hot: [3] });
+          midCaption(g, 430, "从零训练：训练集 1.4、验证集 656——背下了训练集，没学会语言（下一步）", "bad");
+          midCaption(g, 470, "困惑度 = e^损失，读成「模型在几个候选里犹豫」", "hot");
+        },
+      },
+      {
+        ms: 13000,
+        text: "在 the-verdict（5145 个 token）上从零训练：10 个 epoch、90 步，AdamW（<span class='num'>lr = 4e-4</span>），MPS 上约 40 秒。训练损失从 9.817 一路降到 0.447；验证损失在 step 50 降到最低 6.184，之后回升到 6.474——过拟合（overfitting）。续写从 <span class='num'>,,,,,,,,,,,,.</span> 变成整段原文：生成的 208 个字符里 190 个（91%）和训练文本逐字相同。训练集只有 4608 个 token，每个摊 35,247 个参数，模型只能背下来。",
+        draw(g) {
+          const xs = DATA.ch05Train.map((_, i) => i * 5);
+          lineChart(g, { x: 80, y: 60, w: 520, h: 300, xMin: 0, xMax: 85, yMin: 0, yMax: 10,
+            xTicks: [[0, "0"], [20, "20"], [40, "40"], [60, "60"], [80, "80 步"]], yTicks: [0, 2, 4, 6, 8, 10],
+            title: "训练 / 验证损失（每 5 步评估一次）",
+            series: [
+              { xs, values: DATA.ch05Train, color: "#f2a65a", label: "训练 0.447", dots: true },
+              { xs, values: DATA.ch05Val, color: "#6aa5e0", label: "验证 6.474", dots: true, labelDy: -8 },
+            ],
+            marks: [{ x: 50, y: 6.184, label: "最低 6.184（step 50）", color: "#6aa5e0", dx: 0, dy: 28, anchor: "middle" }],
+          });
+          const sg = group(g, "", 4);
+          caption(sg, 712, 80, "每个 epoch 结束的续写：", "hot");
+          text(sg, 712, 110, "epoch 1", "vbar-tick");
+          text(sg, 712, 130, ",,,,,,,,,,,,.", "vbar-label");
+          text(sg, 712, 164, "epoch 3", "vbar-tick");
+          text(sg, 712, 184, ", and to the of the of the …", "vbar-label");
+          text(sg, 712, 218, "epoch 9、10（与训练文本逐字相同）", "vbar-tick");
+          ["\"Yes--quite insensible to the", "irony. She wanted him", "vindicated--and by me!\""].forEach((s, i) =>
+            text(sg, 712, 238 + i * 20, s, "vbar-label", { fill: "#e5646e" }));
+          caption(sg, 712, 330, "208 个字符里 190 个是原文（91%）", "bad");
+          midCaption(g, 430, "训练损失一路降，验证损失降到 6.184 就回头：模型在背书，不是在学语言", "bad");
+          midCaption(g, 470, "真正的预训练要海量文本和算力——所以书里接着加载 OpenAI 训练好的权重（第 5 步）", "hot");
+        },
+      },
+      {
+        ms: 15000,
+        text: "模型给出的是一个概率分布，怎么从中挑一个 token 是另一回事：解码（decoding）。温度（temperature）先把 logits 除以 T 再 softmax：T 小，分布变尖，接近贪心；T 大，分布变平，长尾里的怪词也会被抽到。top-k 只在分数最高的 k 个里抽。下面是 GPT-2 对 <span class='num'>Every effort moves you</span> 的下一个 token，<b>点按钮试试</b>。解码策略只控制「怎么选」，不会让模型变好。",
+        draw(g, ui) {
+          const labels = [...T.nextLabels.map(showTok), "其余 50252 个"];
+          text(g, 500, 64, "GPT-2 124M：Every effort moves you 的下一个 token", "caption hot", MID);
+          const hb = hbars(g, { x: 290, y: 90, rowH: 44, barH: 26, maxW: 460, max: 1,
+            labels, values: T.temp["1"], fmtVal: (v) => pct(v, 2), clsOf: (i) => (i === 5 ? "dim" : ""), hot: [0] });
+          const note = midCaption(g, 400, "", "hot");
+          const note2 = midCaption(g, 432, "", "dim");
+          const NOTES = {
+            "T0.1": ["T = 0.1：几乎只剩 forward（99.34%），等于贪心解码", "温度 → 0 就是 argmax"],
+            "T0.5": ["T = 0.5：分布变尖，forward 从 17.0% 升到 50.5%", "长尾只剩 17.1%"],
+            "T1": ["T = 1：模型原始的分布，前 5 名只占 42.7%", "其余 50252 个 token 合计 57.3%：抽样时常常抽到它们"],
+            "T2": ["T = 2：分布变平，长尾占 94.9%", "抽样很容易抽到怪词"],
+            "T5": ["T = 5：接近均匀，99.8% 的概率在长尾", "接近在 50257 个里乱抽"],
+            "k1": ["top-k = 1：只留 forward，等于贪心解码", "贪心续写：Every effort moves you forward. The first step is to understand the importance…"],
+            "k3": ["top-k = 3：只在 forward / to / along 里抽，重新归一化", "长尾被砍掉，不会抽到怪词"],
+            "k5": ["top-k = 5：前 5 名重新归一化", "比 T = 1 时集中得多"],
+          };
+          const btns = [];
+          function set(key, values, label) {
+            hb.update(values);
+            note.textContent = NOTES[key][0];
+            note2.textContent = NOTES[key][1];
+            btns.forEach((b) => b.classList.toggle("active", b.dataset.key === key));
+            ro.textContent = label;
+          }
+          ui.label("温度 T：");
+          ["0.1", "0.5", "1", "2", "5"].forEach((t) => {
+            const b = ui.button(t, () => set("T" + t, T.temp[t], "T = " + t + "，不截断"), t === "1");
+            b.dataset.key = "T" + t;
+            btns.push(b);
+          });
+          ui.label("top-k（T = 1）：");
+          ["1", "3", "5"].forEach((k) => {
+            const b = ui.button(k, () => set("k" + k, T.topk[k], "top-k = " + k + "，T = 1"));
+            b.dataset.key = "k" + k;
+            btns.push(b);
+          });
+          const ro = ui.readout("");
+          set("T1", T.temp["1"], "T = 1，不截断");
+          midCaption(g, 480, "解码策略只控制「怎么选」，不会让模型变好", "hot");
+        },
+      },
+      {
+        ms: 14000,
+        text: "真正的预训练要海量文本和算力，书里接着加载 OpenAI 训练好的 GPT-2 权重（pretrained weights）。本仓库用 safetensors + huggingface_hub 下载，再把 HF 的参数名映射（key mapping）到自己的 GPTModel：<span class='num'>c_attn</span> 把 Q / K / V 融合在一个 <span class='num'>(768, 2304)</span> 里，要拆成三份；HF 用 Conv1D，权重是 <span class='num'>(in, out)</span>，要转置；输出层直接用 <span class='num'>wte</span>（权重共享）。<b>忘了转置不会报错</b>（768 × 768 是方阵），只会输出一堆逗号。",
+        draw(g) {
+          table(g, { y: 56, rowH: 38, x0: 50, x1: 950,
+            cols: [{ x: 60, head: "HF 的 model.safetensors" }, { x: 420, head: "", anchor: "middle" }, { x: 450, head: "自己的 GPTModel" }],
+            rows: [
+              ["wte.weight  (50257, 768)", "→", "tok_emb.weight，也给 out_head.weight（权重共享）"],
+              ["wpe.weight  (1024, 768)", "→", "pos_emb.weight"],
+              ["h.0.attn.c_attn.weight  (768, 2304)", "→", "拆成 3 份 → W_query / W_key / W_value，各自 .T"],
+              ["h.0.mlp.c_fc.weight  (768, 3072)", "→", "ff.layers.0.weight  (3072, 768)：.T"],
+              ["ln_f.weight / ln_f.bias", "→", "final_norm.scale / final_norm.shift"],
+            ],
+            cellCls: (r, c) => (c === 2 ? "caption" : c === 1 ? "axis-label hot" : "vbar-label") });
+          panel(g, 50, 280, 430, 120, "忘了转置（方阵，不报错）", [
+            ["logits 和 HF 差 146", "bad"], ["Every effort moves you,,, the, the the the…", "bad"],
+          ], "bad", 7);
+          panel(g, 520, 280, 430, 120, "映射对了（和 HF 的 logits 最大差 1.4e−4）", [
+            ["Every effort moves you forward. The first step", "good"], ["is to understand the importance of your work.", "good"],
+          ], "good", 8);
+          midCaption(g, 446, "the-verdict 的验证损失：从零训练 6.486 → 加载 GPT-2 3.560（困惑度 656 → 35.2）", "hot");
+          midCaption(g, 480, "保存：只存模型 620.4 MB；连 AdamW 状态 1859.7 MB（每个参数多存两个动量）", "dim");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- 附录 D */
+  {
+    nav: "附录 D",
+    title: "附录 D · 训练技巧：让训练更稳，还能接着跑",
+    formula: pipe(["反向 + 更新"], "warmup → 余弦衰减 · 梯度裁剪 · checkpoint"),
+    steps: [
+      {
+        ms: 12000,
+        text: "AdamW 的步长基本由学习率（learning rate）决定：第一步时<b>每个参数都移动约一个学习率</b>。lr = 0.01 时，W_query 98.0% 的元素移动量在 0.01 的 ±2% 以内，而它们的初始标准差才 0.0208——一步就移动了自身大小的一半。所以开头先用小学习率，线性升到峰值，叫 warmup。实测峰值 1e-2 不加 warmup，损失从 11 跳到 12.2；加 27 步 warmup，平稳降到 6.4 左右。",
+        draw(g) {
+          const LR = lrSchedule();
+          lineChart(g, { x: 90, y: 60, w: 540, h: 300, xMin: 0, xMax: 134, yMin: 0, yMax: 0.011,
+            xTicks: [[0, "0"], [27, "27"], [81, "81"], [134, "134 步"]], yTicks: [0, 0.0025, 0.005, 0.0075, 0.01], yFmt: (v) => v.toFixed(4),
+            title: "学习率（15 个 epoch × 9 步 = 135 步）", shade: [0, 27],
+            series: [
+              { xs: LR.slice(27).map((_, i) => i + 27), values: LR.slice(27), color: "#46527a", width: 2, dash: "6 5" },
+              { xs: LR.slice(0, 28).map((_, i) => i), values: LR.slice(0, 28), color: "#f2a65a", width: 3.5 },
+            ],
+            marks: [{ x: 0, y: 1e-4, label: "0.0001", dx: 10, dy: -8 }, { x: 27, y: 0.01, label: "峰值 0.01（step 27）", dx: 12, dy: 4 }],
+          });
+          text(group(g, "", 3), 135, 380, "warmup", "caption hot", MID);
+          const rg = group(g, "", 4);
+          caption(rg, 670, 90, "AdamW 的第一步（lr = 0.01）", "hot");
+          caption(rg, 670, 118, "W_query 移动量的中位数 0.00999");
+          caption(rg, 670, 142, "98.0% 的元素在 0.01 的 ±2% 以内");
+          caption(rg, 670, 166, "初始标准差才 0.0208");
+          caption(rg, 670, 190, "→ 一步移动了自身大小的一半", "bad");
+          caption(rg, 670, 240, "峰值 1e-2，不加 warmup：", "hot");
+          caption(rg, 670, 264, "损失从 11 跳到 12.2", "bad");
+          caption(rg, 670, 298, "加 27 步 warmup：", "hot");
+          caption(rg, 670, 322, "平稳降到 6.4 左右", "good");
+          midCaption(g, 450, "SGD 同样的学习率，第一步的中位移动只有 7.5e−08：warmup 对 Adam 特别重要", "dim");
+        },
+      },
+      {
+        ms: 11000,
+        text: "过了峰值，学习率沿半个余弦降到 <span class='num'>min_lr = 1e-5</span>：余弦衰减（cosine decay）。step 27 是 0.01，step 81 是 0.005005，最后一步 1.21e-05。PyTorch 里用 <span class='num'>SequentialLR</span> 把 <span class='num'>LinearLR</span> 和 <span class='num'>CosineAnnealingLR</span> 接起来。<b>坑</b>：调度器（scheduler）是在优化器<b>当前的学习率</b>上按比例递推的——两个调度器同时 step，峰值只到 0.008538。",
+        draw(g) {
+          const LR = lrSchedule();
+          lineChart(g, { x: 90, y: 60, w: 540, h: 300, xMin: 0, xMax: 134, yMin: 0, yMax: 0.011,
+            xTicks: [[0, "0"], [27, "27"], [81, "81"], [134, "134 步"]], yTicks: [0, 0.0025, 0.005, 0.0075, 0.01], yFmt: (v) => v.toFixed(4),
+            title: "warmup + 余弦衰减",
+            series: [{ values: LR, color: "#f2a65a", width: 3 }],
+            marks: [
+              { x: 27, y: 0.01, label: "0.01", dx: 12, dy: 4 },
+              { x: 81, y: 0.005005, label: "0.005005", dx: 12, dy: -8 },
+              { x: 134, y: 1.21e-5, label: "1.21e−05", dx: -10, dy: -14, anchor: "end" },
+            ],
+          });
+          const rg = group(g, "", 4);
+          caption(rg, 670, 90, "make_warmup_cosine：", "hot");
+          text(rg, 670, 116, "SequentialLR(", "vbar-label");
+          text(rg, 690, 138, "LinearLR → CosineAnnealingLR)", "vbar-label");
+          caption(rg, 670, 180, "余弦和线性衰减的平均学习率相同（0.005051）", "dim");
+          caption(rg, 670, 230, "坑：两个调度器同时 step()", "bad");
+          caption(rg, 670, 254, "峰值只到 0.008538", "bad");
+          caption(rg, 670, 290, "调度器在「当前学习率」上按比例递推，");
+          caption(rg, 670, 314, "不是按公式重新算");
+          midCaption(g, 450, "checkpoint 要存调度器，而且恢复的顺序要对（第 5 步）", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "梯度裁剪（gradient clipping）：把所有参数的梯度拼成一个大向量，L2 范数（L2 norm）超过 1 就整体等比缩小到 1，方向不变。例：<span class='num'>G = [[1, 2], [2, 4]]</span>，范数 5，裁剪后每个元素除以 5。刚初始化的模型总范数 2.2866，最大的单个梯度 0.0529 → 0.0231。训练中 warmup 阶段没被裁剪；warmup 之后的 108 步里有 63 步被裁剪。",
+        draw(g) {
+          grid(g, { x: 100, y: 110, cw: 66, ch: 66, values: [[1, 2], [2, 4]], range: [0, 4], digits: 0, title: "梯度 G" });
+          const ag = group(g, "", 1);
+          arrowC(ag, 250, 176, 340, 176);
+          text(ag, 295, 164, "÷ 5", "vbar-label", MID);
+          grid(g, { x: 360, y: 110, cw: 66, ch: 66, values: [[0.2, 0.4], [0.4, 0.8]], range: [0, 4], digits: 1, title: "裁剪后" });
+          const cg = group(g, "", 2);
+          caption(cg, 100, 286, "‖G‖₂ = √(1² + 2² + 2² + 4²) = 5");
+          caption(cg, 100, 312, "max_norm = 1：整体除以 5，方向不变", "good");
+          const vg = group(g, "", 3);
+          const cx = 760, cy = 210, R = 70, ang = (-35 * Math.PI) / 180;
+          el("circle", { cx, cy, r: R, fill: "none", stroke: "#3a4560", "stroke-dasharray": "5 4" }, vg);
+          text(vg, cx, cy + R + 20, "范数 = 1 的边界", "vbar-tick", MID);
+          arrowC(vg, cx, cy, cx + 2.2866 * R * Math.cos(ang), cy + 2.2866 * R * Math.sin(ang), "bad");
+          arrowC(vg, cx, cy, cx + R * Math.cos(ang), cy + R * Math.sin(ang), "good");
+          text(vg, cx + 2.2866 * R * Math.cos(ang) - 4, cy + 2.2866 * R * Math.sin(ang) - 12, "裁剪前 2.2866", "vbar-label", Object.assign({ fill: "#e5646e" }, MID));
+          text(vg, cx - 16, cy - 14, "裁剪后 1", "vbar-label", Object.assign({ fill: "#62c48b" }, END));
+          cardRow(group(g, "", 4), { y: 340, h: 84, items: [
+            { top: "初始化时的总范数", value: "2.2866" },
+            { top: "最大的单个梯度", value: "0.0529 → 0.0231" },
+            { top: "warmup 之后被裁剪", value: "63 / 108 步", hot: true },
+          ] });
+          midCaption(g, 470, "防的是偶发的大梯度：一步走太远，把训练好的参数打乱", "dim");
+        },
+      },
+      {
+        ms: 12000,
+        text: "把 warmup、余弦衰减、梯度裁剪装进训练循环（<span class='num'>appendix_d.train_model</span>）。第 1 次评估和书里一致（10.969 / 10.938），最后 0.480 / 6.296（书里 1.312 / 6.158）——只能比走势，因为 MPS 上训练不确定（nondeterministic）：词嵌入的反向传播没有确定性实现，同一个种子跑两次，第 6 步差 9.5e-07，第 53 步差到 1.3e-04。",
+        draw(g) {
+          caption(group(g, "", 0), 60, 70, "改进后的训练函数 vs 书里（训练 / 验证损失）", "hot");
+          table(g, { y: 104, rowH: 42, x0: 50, x1: 590,
+            cols: [{ x: 60, head: "" }, { x: 360, head: "本仓库（MPS）", anchor: "middle" }, { x: 520, head: "书里", anchor: "middle" }],
+            rows: [["第 1 次评估", "10.969 / 10.938", "10.969 / 10.938"], ["最后", "0.480 / 6.296", "1.312 / 6.158"], ["验证损失最低", "6.116", "—"]],
+            cellCls: (r, c) => (c === 0 ? "caption" : "vbar-label") });
+          vbars(g, { x: 660, y: 120, w: 280, h: 200, labels: ["第 6 步", "第 53 步"], values: [9.5e-7, 1.3e-4],
+            log: [1e-8, 1e-2], cls: "bad", fmtVal: (v) => sci(v, 1), title: "同一个种子跑两次：损失的差" });
+          const cg = group(g, "", 4);
+          caption(cg, 60, 290, "开确定性模式会直接报错：", "bad");
+          text(cg, 60, 314, "embedding_dense_backward_mps does not have", "vbar-tick");
+          text(cg, 60, 332, "a deterministic implementation", "vbar-tick");
+          caption(cg, 60, 370, "差异从第一个不确定的加法开始，一步步放大");
+          midCaption(g, 450, "所以和书里只能比走势；ch06 全量微调每次结果不同，也是这个原因", "hot");
+        },
+      },
+      {
+        ms: 13000,
+        text: "训练要能中断后接着跑（resume），checkpoint 要存的不只是模型：模型 53.1 MB + 优化器 106.2 MB（AdamW 每个参数两个动量）+ 调度器 + 随机数状态（RNG state）+ 进度。全部恢复，和不中断的训练逐位相同。少存任何一样都对不上：最后 9 步的平均损失，不中断 5.667；只存模型 4.720；不存调度器 32.201；不存随机数 5.688；恢复顺序错 5.990。",
+        draw(g) {
+          const cg = group(g, "", 0);
+          text(cg, 190, 70, "checkpoint：159.3 MB", "caption hot", MID);
+          const H = 230, top = 84;
+          const hm = (53.1 / 159.3) * H;
+          el("rect", { x: 80, y: top, width: 220, height: hm, rx: 4, class: "tok-pill hot" }, cg);
+          text(cg, 190, top + hm / 2 + 5, "模型 53.1 MB", "tok-label sm hot", MID);
+          el("rect", { x: 80, y: top + hm, width: 220, height: H - hm, rx: 4, class: "tok-pill" }, cg);
+          text(cg, 190, top + hm + (H - hm) / 2 - 4, "优化器（AdamW）", "tok-label sm", MID);
+          text(cg, 190, top + hm + (H - hm) / 2 + 16, "106.2 MB：每个参数两个动量", "vbar-tick", MID);
+          [["调度器状态", "lr 0.003377"], ["随机数状态", "5056 字节"], ["进度", "step 27 / 54"]].forEach(([a, b], i) => {
+            el("rect", { x: 80, y: top + H + 6 + i * 30, width: 220, height: 26, rx: 4, class: "tok-pill" }, cg);
+            text(cg, 90, top + H + 24 + i * 30, a, "vbar-tick");
+            text(cg, 290, top + H + 24 + i * 30, b, "vbar-label", END);
+          });
+          hbars(g, { x: 560, y: 110, rowH: 48, barH: 24, maxW: 300, max: 34,
+            title: "最后 9 步的平均损失（不中断训练：5.667）",
+            labels: ["全部恢复", "只存模型", "不存调度器", "不存随机数状态", "恢复顺序错"],
+            values: [5.667, 4.72, 32.201, 5.688, 5.99], fmtVal: (v) => fmt(v, 3),
+            clsOf: (i) => (i === 0 ? "good" : "bad"), hot: [0] });
+          const ng = group(g, "", 6);
+          caption(ng, 400, 370, "全部恢复：和不中断的训练逐位相同", "good");
+          caption(ng, 400, 396, "不存调度器：学习率从头再来，涨到 1.5，损失到 43.7", "bad");
+          midCaption(g, 470, "小模型 13.27 M 参数，存在第 27 / 54 步；调度器在当前学习率上递推，所以恢复顺序也要对", "dim");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- ch06 */
+  {
+    nav: "ch06",
+    title: "ch06 · 分类微调：把 GPT 改成垃圾短信分类器",
+    formula: pipe(["微调"], "换头：768 → 50257 变成 768 → 2；冻结大部分参数"),
+    steps: [
+      {
+        ms: 12000,
+        text: "任务：判断一条短信是垃圾（spam）还是正常（ham）。原始 5572 条里 ham 4825、spam 747——全猜 ham 就有 86.6% 的准确率。所以先把 ham 欠采样到 747 条做数据平衡（balancing），再按 70 / 10 / 20 划分成训练 1045、验证 149、测试 300 条。基线：TF-IDF + 逻辑回归测试 97.0%——<b>微调的 GPT-2 要和 97% 比，而不是和 50% 比</b>。",
+        draw(g) {
+          vbars(g, { x: 50, y: 110, w: 230, h: 170, labels: ["ham", "spam"], values: [4825, 747], max: 5400, digits: 0,
+            clsOf: (i) => (i ? "" : "info"), title: "原始 5572 条" });
+          const ag = group(g, "", 3);
+          arrowC(ag, 296, 230, 346, 230);
+          text(ag, 321, 216, "欠采样", "vbar-tick", MID);
+          vbars(g, { x: 360, y: 110, w: 200, h: 170, labels: ["ham", "spam"], values: [747, 747], max: 5400, digits: 0,
+            clsOf: (i) => (i ? "" : "info"), title: "平衡后 1494 条" });
+          const sg = group(g, "", 5);
+          text(sg, 775, 138, "按 70 / 10 / 20 划分", "caption hot", MID);
+          const parts = [[1045, "训练 1045", ""], [149, "验证 149", "good"], [300, "测试 300", "bad"]];
+          let x = 610;
+          parts.forEach(([n, lab, c], i) => {
+            const w = (n / 1494) * 330;
+            el("rect", { x, y: 190, width: w, height: 40, rx: 4, class: "tok-pill " + (c || "hot") }, sg);
+            text(sg, x + w / 2, i === 1 ? 180 : 250, lab, "vbar-tick", MID);
+            x += w;
+          });
+          cardRow(group(g, "", 6), { y: 330, h: 84, items: [
+            { top: "全猜 ham（原始）", value: "86.6%" },
+            { top: "全猜（平衡后）", value: "50.3%" },
+            { top: "只看 token 数", value: "83.0%", sub: "阈值 32" },
+            { top: "TF-IDF + 逻辑回归", value: "97.0%", sub: "真正的对手", hot: true },
+          ] });
+          midCaption(g, 470, "测试集里 37 / 300 条（12.3%）的原文在训练集里出现过：这个数据集本身有泄漏", "dim");
+        },
+      },
+      {
+        ms: 11000,
+        text: "一批数据要拼成一个矩形张量，短的要补齐：用 <span class='num'>&lt;|endoftext|&gt;</span>（50256）填充（padding）到训练集最长的 120 个 token。<span class='num'>Dude how do you like the buff wind.</span> 只有 10 个真实 token，后面跟 110 个 50256。代价：约 75% 的位置都是填充；ch07 会改成按批填充。",
+        draw(g) {
+          const cw = 7.3, x0 = 500 - (120 * cw) / 2, y = 140;
+          const rg = group(g, "", 0);
+          for (let i = 0; i < 120; i++) {
+            el("rect", { x: x0 + i * cw, y, width: cw - 1.2, height: 36, rx: 1.5, fill: i < 10 ? "#f2a65a" : "#2a3450" }, rg);
+          }
+          const lg = group(g, "", 1);
+          el("path", { d: `M ${x0} ${y + 44} L ${x0} ${y + 52} L ${x0 + 10 * cw} ${y + 52} L ${x0 + 10 * cw} ${y + 44}`, class: "link", "stroke-width": 1.5 }, lg);
+          text(lg, x0, y + 72, "Dude how do you like the buff wind.（10 个真实 token）", "caption hot");
+          el("path", { d: `M ${x0 + 10 * cw} ${y - 8} L ${x0 + 10 * cw} ${y - 16} L ${x0 + 120 * cw} ${y - 16} L ${x0 + 120 * cw} ${y - 8}`, class: "link dim", "stroke-width": 1.5 }, lg);
+          text(lg, x0 + 65 * cw, y - 24, "110 个 50256（<|endoftext|>）", "caption", MID);
+          text(lg, x0, y - 24, "长度统一为 120", "caption hot");
+          cardRow(group(g, "", 2), { y: 280, h: 84, items: [
+            { top: "统一长度", value: "120", sub: "训练集里最长的" },
+            { top: "一批的形状", value: "(8, 120)", sub: "130 / 19 / 38 批" },
+            { top: "填充占比", value: "约 75%", sub: "大部分算力花在填充上", hot: true },
+            { top: "按批填充的话", value: "约 46%", sub: "平均只要补到 54.9" },
+          ] });
+          midCaption(g, 440, "ch07 改成按批填充：每批只补到这一批最长的长度", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "加载 GPT-2 124M，把输出层从 <span class='num'>768 → 50257</span>（38,597,376 个参数）换成 <span class='num'>Linear(768, 2)</span>（1,538 个）：分类头（classification head）。再冻结（freeze）大部分参数——<span class='num'>requires_grad = False</span>，训练时不更新——只训练最后一个 Transformer 块、<span class='num'>final_norm</span> 和新头：7,090,946 个，占 5.70%。顺序很重要：先全部冻结，再换头（新建的层默认可训练），再解冻最后一块。",
+        draw(g) {
+          const stack = [
+            [40, 44, "tok_emb + pos_emb", null, "frozen"],
+            [96, 60, "Transformer 块 1 ~ 11", "冻结", "frozen"],
+            [168, 44, "Transformer 块 12", "训练", "hot"],
+            [224, 40, "final_norm", "训练", "hot"],
+            [276, 50, "分类头 Linear(768, 2)", "新的，1,538 个参数", "hot"],
+            [348, 40, "输出：2 个分数（ham / spam）", null, "good"],
+          ];
+          stack.forEach(([y, h, t, s, c], i) => {
+            const lg = group(g, "", i);
+            boxC(lg, 340, y, 320, h, t, s, c);
+            if (i < stack.length - 1) arrowC(lg, 500, y + h + 1, 500, stack[i + 1][0] - 1);
+          });
+          const og = group(g, "", 6);
+          boxC(og, 730, 276, 230, 50, "out_head 768 → 50257", "38,597,376 个参数", "bad");
+          el("path", { d: "M 740 282 L 950 320 M 950 282 L 740 320", class: "link bad", "stroke-width": 2 }, og);
+          arrowC(og, 724, 301, 666, 301, "bad");
+          text(og, 845, 350, "换掉", "caption bad", MID);
+          const lg = group(g, "", 7);
+          el("rect", { x: 40, y: 50, width: 26, height: 18, rx: 4, class: "tok-pill frozen" }, lg);
+          caption(lg, 76, 64, "冻结：requires_grad = False");
+          el("rect", { x: 40, y: 82, width: 26, height: 18, rx: 4, class: "tok-pill hot" }, lg);
+          caption(lg, 76, 96, "训练：参与梯度更新");
+          caption(lg, 40, 150, "可训练 7,090,946 个：", "hot");
+          caption(lg, 40, 174, "块 7,087,872");
+          caption(lg, 40, 196, "+ final_norm 1,536");
+          caption(lg, 40, 218, "+ 新头 1,538");
+          caption(lg, 40, 252, "占 124,441,346 的 5.70%", "good");
+          caption(lg, 40, 286, "198 个参数张量里 20 个有梯度", "dim");
+          midCaption(g, 440, "顺序：先全部冻结 → 再换头（新层默认可训练）→ 再解冻最后一块和 final_norm", "hot");
+          midCaption(g, 474, "冻结省的是什么、不省什么，附录 E 会实测", "dim");
+        },
+      },
+      {
+        ms: 12000,
+        text: "模型对每个位置都输出 2 个分数，用哪一个？因果掩码下，<b>只有最后一个位置看得见整句话</b>：改第 1 个 token，4 个位置的输出都变；改最后一个 token，只有最后一个位置变。所以取最后一个位置。但填充之后，最后一个位置是 50256——改取最后一个真实 token，测试准确率 95.7% → 97.1%（3 个种子平均）。",
+        draw(g) {
+          grid(g, { x: 330, y: 100, cw: 120, ch: 52, values: [[0.1203, 1.748, 0.7088, 0.2189], [0, 0, 0, 1.2935]],
+            rowLabels: ["改第 1 个 token", "改最后一个 token"], colLabels: ["位置 1", "位置 2", "位置 3", "位置 4"],
+            range: [0, 1.75], digits: 4, title: "每个位置输出的变化量" });
+          midCaption(group(g, "", 1), 240, "因果掩码：位置 i 只看得见 1 ~ i，只有最后一个位置看过整句话 → 用它分类", "good");
+          const P = pills(g, [
+            { t: "Dude how do you like …" }, { t: "最后一个真实 token", cls: "good" }, { t: "50256" }, { t: "50256" }, { t: "…" }, { t: "50256", cls: "bad" },
+          ], { y: 290, h: 38, charW: 9, pad: 22, gap: 8, delay0: 2 });
+          const ag = group(g, "", 8);
+          text(ag, P[1].cx, 346, "↑ 改进：取它", "caption good", MID);
+          text(ag, P[5].cx, 346, "↑ 书里：取最后一个位置", "caption bad", MID);
+          cardRow(group(g, "", 9), { y: 376, h: 76, items: [
+            { top: "取最后一个位置", value: "95.7%", sub: "测试，3 个种子平均" },
+            { top: "取最后一个真实 token", value: "97.1%", sub: "测试，3 个种子平均", hot: true },
+          ] });
+          midCaption(g, 490, "最后一块 + 头的训练范围；训练集 96.4% → 99.3%", "dim");
+        },
+      },
+      {
+        ms: 13000,
+        text: "训练前（随机的头）测试准确率 48.75%——它对每一条都猜 spam。训练后：训练 97.22%、验证 97.32%、测试 95.67%。<b>训练范围对比</b>：只训练头 60.0%（1,538 个参数，58 秒）；最后一块 + 头 95.3%（7,090,946 个，70 秒）；全部参数 97.3%（124,441,346 个，215 秒，优化器状态 996 MB），但全部参数每次跑结果都不同。",
+        draw(g) {
+          cardRow(group(g, "", 0), { y: 30, h: 84, items: [
+            { top: "训练前（测试）", value: "48.75%", sub: "随机头：每条都猜 spam" },
+            { top: "训练后（测试）", value: "95.67%", sub: "训练 97.22% · 验证 97.32%", hot: true },
+            { top: "TF-IDF 基线", value: "97.0%" },
+          ] });
+          const tb = table(g, { y: 170, rowH: 50, x0: 50, x1: 950,
+            cols: [{ x: 60, head: "训练范围" }, { x: 340, head: "可训练参数", anchor: "end" }, { x: 420, head: "用时", anchor: "end" },
+                   { x: 540, head: "优化器状态", anchor: "end" }, { x: 580, head: "测试准确率" }],
+            rows: [["只训练头", "1,538", "58 s", "0.01 MB"], ["最后一块 + 头", "7,090,946", "70 s", "57 MB"], ["全部参数", "124,441,346", "215 s", "996 MB"]],
+            cellCls: (r, c) => (c === 0 ? "caption" : "vbar-label") });
+          const acc = [60.0, 95.3, 97.3];
+          const bg = group(g, "", 5);
+          acc.forEach((a, r) => {
+            const y = tb.rowMid(r);
+            el("rect", { x: 580, y: y - 10, width: 240, height: 20, rx: 4, class: "bar-track" }, bg);
+            el("rect", { x: 580, y: y - 10, width: (a / 100) * 240, height: 20, rx: 4, class: "vbar morph-bar " + (r ? "good" : "bad") }, bg);
+            text(bg, 830, y + 5, a.toFixed(1) + "%", "vbar-label");
+          });
+          el("line", { x1: 580 + 0.97 * 240, y1: 184, x2: 580 + 0.97 * 240, y2: 336, stroke: "#8fb8e8", "stroke-dasharray": "4 3" }, bg);
+          text(bg, 580 + 0.97 * 240, 350, "TF-IDF 97.0%", "vbar-tick", Object.assign({ fill: "#8fb8e8" }, MID));
+          const cg = group(g, "", 6);
+          caption(cg, 60, 400, "全部参数：每次跑结果都不同（测试 97.0% / 95.7% / 97.3%）——MPS 上训练不确定，见附录 D", "dim");
+          caption(cg, 60, 426, "只训练头学不好，是优化的问题：学习率调到 1e-3 能到 85.3%（冻结的特征里信息是够的）", "dim");
+          midCaption(g, 476, "训练越多参数越准，也越贵：附录 E 的 LoRA 想要「最后一块 + 头」的成本、「全部参数」的效果", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "冻结的参数和原始 GPT-2 一模一样，没必要再存一遍：完整 <span class='num'>state_dict</span> 210 个张量、510.4 MB；只存训练过的 20 个张量，28.4 MB（5.6%），加载后 logits 逐位相同。<b>共用底座，每个任务只存一小份补丁</b>——附录 E 的 LoRA adapter 是同一个思路。分类示例：<span class='num'>WIN a FREE iPhone 15!</span> 的 P(spam) = 0.988；<span class='num'>Can you pick up some milk on your way home?</span> 0.010。",
+        draw(g) {
+          hbars(g, { x: 340, y: 80, rowH: 50, barH: 26, maxW: 420, max: 520, title: "保存的文件大小",
+            labels: ["完整 state_dict（210 个张量）", "只存训练过的（20 个张量）"], values: [510.4, 28.4],
+            fmtVal: (v) => v + " MB", clsOf: (i) => (i ? "good" : "dim"), hot: [1] });
+          text(group(g, "", 3), 500, 200, "只存的那份 + 原始 GPT-2 → logits 逐位相同（最大差 0.0），测试 95.67%", "caption good", MID);
+          panel(g, 50, 240, 280, 140, "P(spam) = 0.988 ✓", [["WIN a FREE iPhone 15! …", ""], ["垃圾短信，判对了", "good"]], "good", 4);
+          panel(g, 360, 240, 280, 140, "P(spam) = 0.010 ✓", [["Can you pick up some milk", ""], ["on your way home?", ""], ["正常短信，判对了", "good"]], "good", 5);
+          panel(g, 670, 240, 280, 140, "P(spam) = 0.329 ✗", [["Your parcel is waiting", ""], ["for delivery…", ""], ["垃圾短信，漏掉了", "bad"]], "bad", 6);
+          midCaption(g, 450, "共用底座，每个任务只存一小份补丁——前提是底座权重一模一样", "hot");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- ch07 */
+  {
+    nav: "ch07",
+    title: "ch07 · 指令微调：让模型按指令作答",
+    formula: pipe(["微调"], "数据 = 提示模板 + 回复；目标里填充的位置标 −100，不算损失"),
+    steps: [
+      {
+        ms: 12000,
+        text: "1100 条「指令 → 回复」数据，按顺序切成训练 935、验证 55、测试 110 条。每条套上同一个提示模板（prompt template，Alpaca 格式）。模型学到的是：<b>看到 <span class='num'>### Response:</span> 就写出合适的回复</b>。模板占全部 token 的 56.3%，指令和输入 22.1%，回复只占 21.5%。",
+        draw(g) {
+          codeBox(g, { x: 40, y: 40, w: 560, lines: [
+            { t: "Below is an instruction that describes a task. Write a", cls: "dim" },
+            { t: "response that appropriately completes the request.", cls: "dim" },
+            "",
+            { t: "### Instruction:", cls: "hot" },
+            "Identify the correct spelling of the following word.",
+            "",
+            { t: "### Input:", cls: "hot" },
+            "Ocassion",
+            "",
+            { t: "### Response:", cls: "hot", hl: true },
+            { t: "The correct spelling is 'Occasion.'", cls: "good" },
+          ] });
+          const rg = group(g, "", 1);
+          caption(rg, 640, 70, "全部 token 里各部分的占比", "hot");
+          const parts = [[56.3, "模板", "frozen"], [22.1, "指令和输入", ""], [21.5, "回复", "good"]];
+          let x = 640;
+          parts.forEach(([p, lab, c], i) => {
+            const w = (p / 100) * 300;
+            el("rect", { x, y: 86, width: w, height: 34, rx: 4, class: "tok-pill " + c }, rg);
+            text(rg, x + w / 2, 142 + (i === 2 ? 18 : 0), lab + " " + p + "%", "vbar-tick", MID);
+            x += w;
+          });
+          caption(rg, 640, 210, "没有输入的 775 条：整段 ### Input: 省略");
+          caption(rg, 640, 236, "有输入的 325 条：照上面的格式");
+          caption(rg, 640, 280, "推理时只给到 ### Response:，", "hot");
+          caption(rg, 640, 304, "后面让模型自己写");
+          cardRow(group(g, "", 2), { y: 340, h: 76, items: [
+            { top: "一共", value: "1100 条" }, { top: "训练", value: "935", hot: true }, { top: "验证", value: "55" }, { top: "测试", value: "110" },
+          ] });
+          midCaption(g, 470, "模型学到的是：看到 ### Response: 就写出合适的回复", "hot");
+        },
+      },
+      {
+        ms: 13000,
+        text: "按批填充：每批只补到这一批最长的长度（57 ~ 91，平均 70.1），比 ch06 统一补到 120 省得多。目标是输入错一位；<b>填充位置里除了第一个 50256，都换成 −100</b>。<span class='num'>cross_entropy</span> 的 <span class='num'>ignore_index</span> 默认就是 −100，这些位置不算损失。留下的那一个 50256 教模型「回复写完就停」。",
+        draw(g) {
+          const inputs = [[0, 1, 2, 3, 4], [5, 6, 50256, 50256, 50256], [7, 8, 9, 50256, 50256]];
+          const targets = [[1, 2, 3, 4, 50256], [6, 50256, -100, -100, -100], [8, 9, 50256, -100, -100]];
+          const cols = ["0", "1", "2", "3", "4"];
+          grid(g, { x: 130, y: 110, cw: 74, ch: 46, values: inputs, rowLabels: ["样本 1", "样本 2", "样本 3"], colLabels: cols,
+            title: "inputs（这一批补到 5）", cellText: (v) => String(v), cellFill: (v) => (v === 50256 ? "#2a3450" : heat(0.55)) });
+          grid(g, { x: 580, y: 110, cw: 74, ch: 46, values: targets, rowLabels: ["", "", ""], colLabels: cols,
+            title: "targets（错一位）", cellText: (v) => String(v), mask: (i, j, v) => v === -100, maskText: "−100",
+            cellFill: (v) => (v === 50256 ? "#2b6b45" : heat(0.55)) });
+          const ag = group(g, "", 1);
+          arrowC(ag, 506, 178, 566, 178);
+          text(ag, 536, 166, "错一位", "vbar-tick", MID);
+          const cg = group(g, "", 2);
+          el("rect", { x: 580, y: 280, width: 18, height: 14, rx: 3, fill: "#2b6b45" }, cg);
+          caption(cg, 606, 292, "第一个 50256：留着，教模型写完就停", "good");
+          el("rect", { x: 580, y: 306, width: 18, height: 14, rx: 3, fill: "url(#hatch)" }, cg);
+          caption(cg, 606, 318, "−100：cross_entropy 跳过，不算损失");
+          caption(cg, 130, 292, "灰色：按批补的 50256", "dim");
+          midCaption(g, 380, "F.cross_entropy(logits, targets, ignore_index=−100)", "hot");
+          midCaption(g, 420, "演示：多一个目标，损失 1.1269 → 0.7936；把它标成 −100，又回到 1.1269", "dim");
+          midCaption(g, 468, "每条样本的目标里恰好有一个结束符：它教模型「回复写完就停」", "good");
+        },
+      },
+      {
+        ms: 13000,
+        text: "练习 7.2：把提示部分的目标也标成 −100，只对回复算损失。一个 epoch 的目标 token 从 52,335 降到 12,185（23.3%）。结果：模型对模板的验证损失是 5.851，比微调前（3.449）还高——<b>提示词部分不训练，推理时就一定要把它完整给出</b>。评委打分（提示词都带 <span class='num'>### Response:</span>）：对整段算 38.4，只对回复算 35.2；逐条比，高 13 条、低 18 条、一样 79 条——在这份数据上没有更好。",
+        draw(g) {
+          const segs = [[0.48, "模板"], [0.19, "指令和输入"], [0.18, "回复"], [0.04, "结束符"], [0.11, "填充"]];
+          const rows = [["对整段算（书里）", [1, 1, 1, 1, 0]], ["只对回复算（练习 7.2）", [0, 0, 1, 1, 0]]];
+          const X0 = 270, W = 660;
+          rows.forEach(([lab, on], r) => {
+            const rg = group(g, "", r);
+            const y = 70 + r * 92;
+            text(rg, X0 - 14, y + 26, lab, "axis-label hot", END);
+            let x = X0;
+            segs.forEach(([p, n], k) => {
+              const w = p * W;
+              el("rect", { x, y, width: w - 2, height: 38, rx: 4, fill: on[k] ? "#f2a65a" : "url(#hatch)", stroke: "#0e1320" }, rg);
+              if (w > 50) text(rg, x + w / 2, y + 24, on[k] ? n : "−100", "vbar-tick", Object.assign({ fill: on[k] ? "#22160a" : "#9aa5c0" }, MID));
+              if (r === 0) text(rg, x + w / 2, y - 8, n, "vbar-tick", MID);
+              x += w;
+            });
+          });
+          text(group(g, "", 2), X0, 222, "橙色 = 算损失；斜线 = 标 −100 不算（宽度大致按 token 占比）", "vbar-tick");
+          hbars(g, { x: 360, y: 290, rowH: 40, barH: 22, maxW: 400, max: 55000, title: "一个 epoch 的目标 token 数",
+            labels: ["对整段算", "只对回复算"], values: [52335, 12185], fmtVal: (v) => v.toLocaleString("en-US"), clsOf: (i) => (i ? "good" : "") });
+          midCaption(g, 390, "模板的验证损失 5.851，比微调前（3.449）还高：提示词部分不训练，推理时就一定要完整给出", "bad");
+          midCaption(g, 430, "评委打分：对整段算 38.4，只对回复算 35.2；逐条比，高 13、低 18、一样 79", "hot");
+          midCaption(g, 470, "结论：练习 7.2 在这份数据上没有更好", "dim");
+        },
+      },
+      {
+        ms: 13000,
+        text: "用更大的 GPT-2 medium（355M）微调 2 个 epoch，MPS 上约 4.7 分钟：训练损失 2.637 → 0.295，验证 2.626 → 0.656。把验证损失拆开看：模板 3.449 → 0.014，指令和输入 5.609 → 1.728，回复 2.780 → 1.122，结束符 4.269 → 0.117。<b>损失曲线的骤降主要来自背下模板、学会结束符；真正要学的回复降得最少。</b>",
+        draw(g) {
+          const cats = ["模板", "指令和输入", "回复", "结束符"];
+          const before = [3.449, 5.609, 2.78, 4.269], after = [0.014, 1.728, 1.122, 0.117];
+          const x0 = 70, y0 = 100, w = 560, h = 270, max = 6.2;
+          const mg = group(g, "", 0);
+          text(mg, x0 + w / 2, y0 - 26, "验证集上各部分的平均交叉熵：微调前 → 后", "caption hot", MID);
+          el("line", { x1: x0, y1: y0 + h, x2: x0 + w, y2: y0 + h, class: "vbar-axis" }, mg);
+          cats.forEach((c, i) => {
+            const cx = x0 + (w / 4) * i + w / 8;
+            const bg = group(g, "", i + 1);
+            [[before[i], -26, "dim"], [after[i], 26, i === 2 ? "bad" : "good"]].forEach(([v, dx, cls], k) => {
+              const bh = Math.max((v / max) * h, 2);
+              const r = el("rect", { x: cx + dx - 22, y: y0 + h - bh, width: 44, height: bh, rx: 4, class: "vbar grow " + cls }, bg);
+              r.style.animationDelay = (i * 2 + k) * 90 + "ms";
+              text(bg, cx + dx, y0 + h - bh - 8, fmt(v, 3), "vbar-tick", MID);
+            });
+            text(bg, cx, y0 + h + 22, c, "axis-label" + (i === 2 ? " hot" : ""), MID);
+          });
+          const lg = group(g, "", 5);
+          el("rect", { x: x0, y: 412, width: 14, height: 12, fill: "#46527a" }, lg);
+          text(lg, x0 + 20, 423, "微调前", "vbar-tick");
+          el("rect", { x: x0 + 90, y: 412, width: 14, height: 12, fill: "#62c48b" }, lg);
+          text(lg, x0 + 110, 423, "微调后", "vbar-tick");
+          const rg = group(g, "", 6);
+          caption(rg, 680, 110, "GPT-2 medium（355M）", "hot");
+          caption(rg, 680, 136, "406,286,336 个参数");
+          caption(rg, 680, 158, "去掉输出层 354,823,168 =「355M」", "dim");
+          caption(rg, 680, 200, "2 个 epoch，约 4.7 分钟", "hot");
+          caption(rg, 680, 224, "MPS 显存约 23 GB");
+          caption(rg, 680, 266, "训练 2.637 → 0.295");
+          caption(rg, 680, 290, "验证 2.626 → 0.656");
+          caption(rg, 680, 314, "第 2 个 epoch 开始轻微过拟合", "dim");
+          midCaption(g, 480, "损失曲线的骤降主要来自背下模板、学会结束符；真正要学的回复降得最少", "hot");
+        },
+      },
+      {
+        ms: 12000,
+        text: "微调前，模型不知道什么时候停：5 条里 0 条在 35 个 token 内输出结束符，还会自己编出 <span class='num'>### Verb:</span>、<span class='num'>### Answer:</span> 这样的标题——<b>不是不会，是不知道该停</b>。微调后，测试集 110 条里 108 条在 256 个 token 内停下。例子：<span class='num'>Rewrite the sentence using a simile. The car is very fast.</span> → <span class='num'>The car is as fast as a cheetah.</span>（参考答案是 as fast as lightning）。",
+        draw(g) {
+          panel(g, 50, 40, 430, 200, "微调前（GPT-2 medium 原版）", [
+            ["5 条里 0 条在 35 个 token 内输出结束符", "bad"],
+            ["会自己编出 ### Verb:、### Output:、### Answer:", "bad"],
+            "",
+            ["不是不会，是不知道该停", "hot"],
+          ], "bad", 0);
+          panel(g, 520, 40, 430, 200, "微调后", [
+            ["第 1 个 epoch 结束就会了：", ""],
+            ["The meal is prepared every day by the chef.<|endoftext|>", "good"],
+            "",
+            ["测试集 110 条：108 条在 256 个 token 内停下", "good"],
+          ], "good", 1);
+          codeBox(g, { x: 170, y: 270, w: 660, lines: [
+            { t: "### Instruction:", cls: "hot" },
+            "Rewrite the sentence using a simile.",
+            { t: "### Input:", cls: "hot" },
+            "The car is very fast.",
+            { t: "### Response:", cls: "hot" },
+            { t: "The car is as fast as a cheetah.        ← 模型", cls: "good", hl: true },
+            { t: "The car is as fast as lightning.        ← 参考答案", cls: "dim" },
+          ] });
+        },
+      },
+      {
+        ms: 13000,
+        text: "回复是自由文本，没法算准确率，就请一个更大的模型当评委（LLM-as-a-judge），对照参考答案打 0 ~ 100 分。本仓库用本地的 Gemma 4 26B-A4B，平均 37.50。<b>分数只能和同一个评委打的分比较</b>——书里的 49.45 是 Llama 3 打的。分数几乎只有两端：0 分 61 条、90 分以上 34 条。评委也会错：94 条空回复里有 30 条得了 100 分——<b>规则能判的先用规则判</b>，空回复直接记 0 分。",
+        draw(g) {
+          const fg = group(g, "", 0);
+          boxC(fg, 40, 40, 200, 52, "测试题 + 参考答案", null, "");
+          boxC(fg, 40, 104, 200, 52, "模型的回复", null, "hot");
+          arrowC(fg, 244, 66, 300, 90); arrowC(fg, 244, 130, 300, 106);
+          boxC(fg, 304, 70, 260, 56, "评委：Gemma 4 26B-A4B", "本地 oMLX，每条约 0.4 秒", "good");
+          arrowC(fg, 568, 98, 616, 98);
+          boxC(fg, 620, 70, 150, 56, "0 ~ 100 分", null, "");
+          vbars(g, { x: 60, y: 230, w: 360, h: 170, labels: ["0 分", "其余", "90 分以上"], values: [61, 15, 34], max: 70, digits: 0,
+            clsOf: (i) => ["bad", "dim", "good"][i], title: "110 条的分数（平均 37.50）" });
+          const rg = group(g, "", 4);
+          caption(rg, 480, 230, "带解释的 3 条（括号里是书里 Llama 3 的分）", "hot");
+          caption(rg, 480, 256, "明喻（as fast as a cheetah）：100（85）");
+          caption(rg, 480, 280, "积云（cumulus，应为积雨云）：60（40）");
+          caption(rg, 480, 304, "Jane Austen：100（95）");
+          caption(rg, 480, 346, "评委也会错：94 条空回复，60 条 0 分、30 条 100 分", "bad");
+          caption(rg, 480, 372, "空回复先用规则记 0 分：平均 34.9 → 6.4", "good");
+          midCaption(g, 470, "分数只能和同一个评委打的分比较；规则能判的先用规则判，剩下的交给评委", "hot");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- 附录 E */
+  {
+    nav: "附录 E",
+    title: "附录 E · LoRA：只学一个低秩的修正量（正在学）",
+    formula: pipe(["微调"], "h = x W + (α / r) · x A B；W 冻结，只训练 A、B"),
+    steps: [
+      {
+        ms: 12000,
+        text: "全量微调（full fine-tuning）的账：每个参数都要存梯度和 AdamW 的两个动量，实测比推理多出 1,493 MB，每个任务还要存一整个模型（ch06 是 510 MB）。但微调学到的更新量 ΔW 其实是低秩（low-rank）的：对 ch06 全量微调前后的权重差做奇异值分解，<b>90% 的能量只要 1 ~ 5 个方向</b>（满秩是 768），同样大小的随机矩阵要 392 ~ 585 个。",
+        draw(g) {
+          hbars(g, { x: 170, y: 100, rowH: 52, barH: 28, maxW: 260, max: 1500, title: "训练时比推理多出的内存",
+            labels: ["全量微调", "LoRA"], values: [1493, 32], fmtVal: (v) => v.toLocaleString("en-US") + " MB", clsOf: (i) => (i ? "good" : "bad") });
+          hbars(g, { x: 170, y: 270, rowH: 52, barH: 28, maxW: 260, max: 520, title: "每个任务要存的文件",
+            labels: ["完整模型（ch06）", "LoRA adapter"], values: [510, 10.7], fmtVal: (v, i) => v + " MB" + (i ? "（估算）" : ""), clsOf: (i) => (i ? "good" : "bad") });
+          const rg = group(g, "", 4);
+          text(rg, 750, 84, "ΔW = 微调后 − 微调前：占 90% 能量要几个方向？", "caption hot", MID);
+          [["ΔW", "1 ~ 5 个", "good"], ["满秩", "768 个", ""], ["随机矩阵", "392 ~ 585 个", "bad"]].forEach(([a, b, c], i) => {
+            const x = 580 + i * 120;
+            el("rect", { x, y: 106, width: 108, height: 84, rx: 9, class: "tok-pill " + c }, rg);
+            text(rg, x + 54, 136, a, "tok-label sm " + c, MID);
+            text(rg, x + 54, 166, b, "vbar-label", MID);
+          });
+          caption(rg, 580, 236, "前 16 个方向就占 98.0% ~ 100.0%");
+          caption(rg, 580, 262, "→ 用 rank 16 的 A·B 足够表示这次更新", "good");
+          caption(rg, 580, 316, "注意：这是分类任务的结论；", "dim");
+          caption(rg, 580, 340, "生成任务的更新量会高秩得多", "dim");
+          midCaption(g, 460, "全量微调学到的东西，信息量远比它的参数量小", "hot");
+        },
+      },
+      {
+        ms: 13000,
+        text: "既然 ΔW 低秩，就直接把它写成两个小矩阵的乘积：<span class='num'>ΔW = A B</span>，A 是 <span class='num'>(768, 16)</span>、B 是 <span class='num'>(16, 768)</span>，秩 r = 16。一个 768 × 768 的层从 589,824 个参数变成 24,576 个。<b>B 初始化为 0</b>：开始时 LoRA 的输出恰好为 0，模型和原来一模一样；A 不能也是 0，否则两者的梯度都是 0，永远学不动。输出乘 <span class='num'>α / r</span>：换 rank 时不用重调学习率。",
+        draw(g) {
+          const dg = group(g, "", 0);
+          boxC(dg, 40, 210, 70, 50, "x", null, "hot");
+          arrowC(dg, 114, 225, 196, 140);
+          el("rect", { x: 200, y: 66, width: 150, height: 150, rx: 6, class: "tok-pill frozen" }, dg);
+          text(dg, 275, 136, "W（冻结）", "tok-label sm frozen", MID);
+          text(dg, 275, 158, "768 × 768", "vbar-tick", MID);
+          text(dg, 275, 236, "589,824 个参数", "vbar-tick", MID);
+          arrowC(dg, 114, 245, 196, 330);
+          const lg = group(g, "", 1);
+          el("rect", { x: 200, y: 262, width: 22, height: 150, rx: 4, class: "tok-pill hot" }, lg);
+          text(lg, 211, 430, "A", "tok-label hot", MID);
+          text(lg, 211, 448, "768 × 16", "vbar-tick", MID);
+          arrowC(lg, 226, 337, 256, 337);
+          el("rect", { x: 260, y: 326, width: 150, height: 22, rx: 4, class: "tok-pill hot" }, lg);
+          text(lg, 335, 374, "B  16 × 768", "tok-label sm hot", MID);
+          text(lg, 335, 394, "初始化为 0", "vbar-tick", Object.assign({ fill: "#62c48b" }, MID));
+          arrowC(lg, 414, 337, 446, 337);
+          boxC(lg, 450, 314, 90, 46, "× α / r", null, "");
+          text(lg, 310, 470, "A + B：24,576 个参数（4.2%）", "caption good", MID);
+          const sg = group(g, "", 2);
+          el("circle", { cx: 600, cy: 240, r: 17, class: "tok-pill good" }, sg);
+          text(sg, 600, 246, "+", "tok-label good", MID);
+          arrowC(sg, 354, 140, 590, 226);
+          arrowC(sg, 542, 337, 590, 254);
+          arrowC(sg, 620, 240, 660, 240);
+          text(sg, 668, 245, "h = xW + (α/r)·xAB", "vbar-label");
+          const rg = group(g, "", 3);
+          caption(rg, 640, 330, "B = 0：开始时 LoRA 的输出恰好是 0，", "good");
+          caption(rg, 640, 352, "模型和原来一模一样", "good");
+          caption(rg, 640, 390, "A 也是 0：两者梯度都是 0，永远学不动", "bad");
+          caption(rg, 640, 428, "α / r：换 rank 不用重调学习率", "");
+        },
+      },
+      {
+        ms: 12000,
+        text: "把模型里全部 73 个线性层换成 <span class='num'>LinearWithLoRA</span>，再冻结原有参数：可训练参数 124,441,346 → 0 → 2,666,528（2.14%）——注意力 1,179,648、前馈网络 1,474,560、分类头 12,320。换上之后准确率不变（46.25% / 45.00% / 48.75%），因为 B = 0。和 HF 的 PEFT 0.22 对照：4 条测试短信的 logits 最大差 0.0，逐位相同。",
+        draw(g) {
+          const steps = [["原模型（换好分类头）", "124,441,346", ""], ["全部冻结", "0", "frozen"], ["换上 LoRA", "2,666,528", "hot"]];
+          steps.forEach(([a, b, c], i) => {
+            const sg = group(g, "", i);
+            const x = 70 + i * 300;
+            el("rect", { x, y: 50, width: 260, height: 90, rx: 12, class: "tok-pill " + c }, sg);
+            text(sg, x + 130, 82, a, "tok-label sm " + c, MID);
+            text(sg, x + 130, 116, b + " 个可训练", "vbar-label", MID);
+            if (i < 2) arrowC(sg, x + 264, 95, x + 296, 95);
+          });
+          text(group(g, "", 3), 800, 160, "占 2.14%", "caption good", MID);
+          const parts = [[1179648, "注意力 1,179,648", "hot"], [1474560, "前馈网络 1,474,560", "good"], [12320, "分类头 12,320", ""]];
+          const bg = group(g, "", 4);
+          caption(bg, 70, 214, "这 2,666,528 个分在哪：", "hot");
+          let x = 70;
+          parts.forEach(([n, lab, c], i) => {
+            const w = Math.max((n / 2666528) * 860, 3);
+            el("rect", { x, y: 228, width: w, height: 36, rx: 4, class: "tok-pill " + c }, bg);
+            text(bg, i < 2 ? x + w / 2 : x + w - 4, i < 2 ? 251 : 286, lab, "vbar-tick", i < 2 ? MID : END);
+            x += w;
+          });
+          const cg = group(g, "", 5);
+          midCaption(cg, 340, "换上之后准确率不变：46.25% / 45.00% / 48.75%——B = 0，模型还是原来那个", "");
+          midCaption(cg, 376, "和 HF 的 PEFT 0.22 对照：4 条测试短信的 logits 最大差 0.0，逐位相同", "good");
+          midCaption(cg, 412, "坑：先换 LoRA、再冻结全部 → 可训练参数是 0，而且不报错", "bad");
+          midCaption(g, 466, "LoRA 加在全部 73 个线性层上：每块 6 个 × 12 块，加分类头", "dim");
+        },
+      },
+      {
+        ms: 13000,
+        text: "冻结省的是什么？<b>梯度和优化器状态（内存、存储），不是计算</b>：梯度照样要穿过冻结的层往前传——冻结的是这一层的参数，不是这一层本身。实测每步：只训练头 0.146 s，最后一块 + 头 0.163 s，LoRA 0.390 s，全部 0.500 s。LoRA 要训练的参数只有 2%，每步时间却是全量的 78%：每一层都有可训练参数，反向必须穿过全部 12 块，要存的激活和全量差不多。",
+        draw(g) {
+          const tb = table(g, { y: 80, rowH: 58, x0: 50, x1: 950,
+            cols: [{ x: 60, head: "训练范围" }, { x: 380, head: "可训练参数", anchor: "end" }, { x: 540, head: "保存的激活", anchor: "end" }, { x: 580, head: "每步时间" }],
+            rows: [["只训练头", "1,538", "2.9 MB"], ["最后一块 + 头", "7,090,946", "105.8 MB"], ["LoRA（全部线性层）", "2,666,528", "1,135.7 MB"], ["全部参数", "124,441,346", "1,210.9 MB"]],
+            cellCls: (r, c) => (c === 0 ? "caption" + (r === 2 ? " hot" : "") : "vbar-label") });
+          const t = [0.146, 0.163, 0.39, 0.5];
+          const bg = group(g, "", 5);
+          t.forEach((v, r) => {
+            const y = tb.rowMid(r);
+            el("rect", { x: 580, y: y - 11, width: 260, height: 22, rx: 4, class: "bar-track" }, bg);
+            el("rect", { x: 580, y: y - 11, width: (v / 0.5) * 260, height: 22, rx: 4, class: "vbar morph-bar " + (r === 2 ? "" : "dim") }, bg);
+            text(bg, 850, y + 5, v.toFixed(3) + " s", "vbar-label");
+          });
+          midCaption(g, 380, "冻结 = 不更新；梯度照样穿过它：冻结的是这一层的参数，不是这一层本身", "hot");
+          midCaption(g, 416, "LoRA 每一层都有可训练参数 → 反向必须穿过全部 12 块 → 激活要全存", "");
+          midCaption(g, 466, "LoRA 省的是梯度和优化器状态（内存、存储），不是计算", "good");
+        },
+      },
+      {
+        ms: 13000,
+        text: "<b>这一章还在学</b>：步骤 4 ~ 6 没做完。准备阶段跑过一次训练：测试准确率 97.00%（书里 96.67%），190.8 秒（当时机器上还在跑别的程序，要重测）。接下来：和 ch06 的三种训练范围比较、试不同的 rank 和加在哪些层；最后把 LoRA 合并（merge）回 W：<span class='num'>W' = W + (α / r) A B</span>，推理时没有额外开销——或者只存 adapter。",
+        draw(g) {
+          tag(group(g, "", 0), 500, 56, "⏳ 正在学：步骤 4 ~ 6", "doing");
+          const mg = group(g, "", 1);
+          el("rect", { x: 160, y: 100, width: 130, height: 130, rx: 6, class: "tok-pill frozen" }, mg);
+          text(mg, 225, 170, "W", "tok-label frozen", MID);
+          text(mg, 325, 172, "+ α/r ·", "vbar-label", MID);
+          el("rect", { x: 370, y: 100, width: 18, height: 130, rx: 3, class: "tok-pill hot" }, mg);
+          text(mg, 379, 250, "A", "tok-label sm hot", MID);
+          el("rect", { x: 398, y: 155, width: 130, height: 18, rx: 3, class: "tok-pill hot" }, mg);
+          text(mg, 463, 196, "B", "tok-label sm hot", MID);
+          text(mg, 570, 172, "=", "tok-label", MID);
+          el("rect", { x: 610, y: 100, width: 130, height: 130, rx: 6, class: "tok-pill good" }, mg);
+          text(mg, 675, 170, "W'", "tok-label good", MID);
+          caption(mg, 760, 150, "合并（merge）后：", "good");
+          caption(mg, 760, 174, "还是一个普通线性层，", "good");
+          caption(mg, 760, 198, "推理没有额外开销", "good");
+          cardRow(group(g, "", 2), { y: 290, h: 84, items: [
+            { top: "准备阶段的训练", value: "97.00%", sub: "测试；书里 96.67%" },
+            { top: "用时", value: "190.8 秒", sub: "机器上还在跑别的，待重测" },
+            { top: "只存 adapter", value: "约 10.7 MB", sub: "算出来的，还没实测" },
+          ] });
+          midCaption(g, 430, "下一步：和 ch06 的三种训练范围对比；rank 大小；只加在注意力 vs 全部线性层", "hot");
+          midCaption(g, 466, "做完后沉淀为 src/llm_lab/appendix_e.py，测试和 peft 对照", "dim");
+        },
+      },
+    ],
+  },
+
+  /* ---------------------------------------------------------- 总结 */
+  {
+    nav: "总结",
+    title: "总结 · 同一个训练循环，换数据、目标和训练范围",
+    formula: pipe("all", "预训练给能力，微调给用途"),
+    steps: [
+      {
+        ms: 15000,
+        text: "回头看：从 ch05 到附录 E，用的都是开场那个训练步，变的只有三样——<b>数据、目标、训练哪些参数</b>。预训练在大量无标注文本上猜下一个 token，得到会续写的基础模型；分类微调换个 2 类的头、只看最后一个位置；指令微调换成「指令 → 回复」的数据、用 −100 屏蔽填充；LoRA 冻结全部原参数，只学一个低秩的修正量。<b>点任意一行回到那一章。</b>",
+        draw(g, ui) {
+          boxC(group(g, "", 0), 200, 24, 600, 46, "同一个训练步：取批 → 前向 → 交叉熵 → 反向 → 更新", null, "hot");
+          const rows = [
+            ["预训练（ch05）", "大量无标注文本", "每个位置的下一个 token", "全部", "50,257 个分数"],
+            ["分类微调（ch06）", "带标签的短信", "spam / ham，只看最后一个位置", "最后一块 + final_norm + 新头", "2 个分数"],
+            ["指令微调（ch07）", "指令 + 回复，套提示模板", "下一个 token；填充标 −100", "全部", "50,257 个分数"],
+            ["LoRA（附录 E）", "同 ch06", "同 ch06", "只训练 A、B（约 2%）", "2 个分数"],
+          ];
+          const target = [SC.ch05, SC.ch06, SC.ch07, SC.E];
+          table(g, { y: 112, rowH: 62, x0: 30, x1: 970,
+            cols: [{ x: 40, head: "" }, { x: 190, head: "数据" }, { x: 370, head: "目标" }, { x: 600, head: "训练哪些参数" }, { x: 830, head: "输出" }],
+            rows, onRow: (r) => gotoScene(target[r]),
+            cellCls: (r, c) => (c === 0 ? "tok-label sm hot" : "caption") });
+          midCaption(g, 418, "预训练给能力，微调给用途；三种微调的区别都在这张表里", "hot");
+          midCaption(g, 456, "点任意一行跳回那一章", "dim");
+          ui.label("跳回：");
+          [["ch05", SC.ch05], ["ch06", SC.ch06], ["ch07", SC.ch07], ["附录 E", SC.E], ["从头看", SC.open]]
+            .forEach(([lab, idx]) => ui.button(lab, () => gotoScene(idx)));
+        },
+      },
+      {
+        ms: 14000,
+        text: "全书的知识点到这里都走过一遍了。还没学的几块，都是在这条流水线上继续往下：ch01 的概念（没有代码，用自己的话回答三个自测问题）；KV cache（生成时缓存 K、V，不再每一步把整段重算一遍）；FlashAttention（<span class='num'>scaled_dot_product_attention</span>）；在更大的数据上预训练（the-verdict 太小，几个 epoch 就背下来了）；DPO 偏好微调（指令微调之后的下一步）。",
+        draw(g, ui) {
+          const items = [
+            ["ch01 · LLM 是什么", "自回归、预训练 vs 微调", 120, 80],
+            ["KV cache", "生成时不再重算前文（ch04 生成）", 500, 80],
+            ["FlashAttention（SDPA）", "注意力的高效实现（ch03）", 880, 80],
+            ["在更大数据上预训练", "Gutenberg；配合附录 D 的 checkpoint", 310, 200],
+            ["DPO 偏好微调", "指令微调之后的下一步（ch07）", 690, 200],
+          ];
+          items.forEach(([t, s, cx, y], i) => {
+            const ig = group(g, "", i);
+            el("rect", { x: cx - 170, y, width: 340, height: 70, rx: 12, class: "tok-pill frozen" }, ig);
+            text(ig, cx, y + 30, t, "tok-label sm frozen", MID);
+            text(ig, cx, y + 52, s, "vbar-tick", MID);
+          });
+          tag(group(g, "", 5), 500, 316, "⏳ 正在学：附录 E 步骤 4 ~ 6", "doing");
+          midCaption(g, 380, "灰色虚线框 = 还没学；链接和关系见 KNOWLEDGE_MAP.md 与 TODO.md", "dim");
+          midCaption(g, 430, "每一章的实验记录在 chXX/README.md，实现在 src/llm_lab/，对照测试在 tests/", "");
+          ui.label("回看：");
+          [["开场", SC.open], ["附录 A", SC.A], ["ch02", SC.ch02], ["ch03", SC.ch03], ["ch04", SC.ch04], ["ch05", SC.ch05],
+           ["附录 D", SC.D], ["ch06", SC.ch06], ["ch07", SC.ch07], ["附录 E", SC.E]]
+            .forEach(([lab, idx]) => ui.button(lab, () => gotoScene(idx)));
+        },
+      },
+    ],
+  },
+];
+
+/* 附录 D 的学习率曲线：和 llm_lab.appendix_d.warmup_cosine_lr 同一个公式
+   （135 步，warmup 27 步，initial 1e-4，peak 1e-2，min 1e-5） */
+function lrSchedule() {
+  const W = 27, N = 135, i0 = 1e-4, pk = 0.01, mn = 1e-5;
+  return Array.from({ length: N }, (_, s) => {
+    if (s < W) return i0 + (s * (pk - i0)) / W;
+    const p = (s - W) / (N - W);
+    return mn + (pk - mn) * 0.5 * (1 + Math.cos(Math.PI * p));
+  });
+}
+
+/* ============================================================
+   播放控制
+   ============================================================ */
+
+const stage = document.getElementById("stage");
+const sceneTitleEl = document.getElementById("sceneTitle");
+const stepDotsEl = document.getElementById("stepDots");
+const formulaBarEl = document.getElementById("formulaBar");
+const interactiveBarEl = document.getElementById("interactiveBar");
+const timerTrackEl = document.getElementById("timerTrack");
+const timerFillEl = document.getElementById("timerFill");
+const narrationEl = document.getElementById("narration");
+const progressEl = document.getElementById("progress");
+const stepInfoEl = document.getElementById("stepInfo");
+const btnPrev = document.getElementById("btnPrev");
+const btnNext = document.getElementById("btnNext");
+const btnPlay = document.getElementById("btnPlay");
+const btnReplay = document.getElementById("btnReplay");
+const autoAdvanceEl = document.getElementById("autoAdvance");
+
+let sceneIdx = 0;
+let stepIdx = 0;
+let playing = true;
+let timer = null;
+
+/* 掩码用的斜纹图案，只造一次 */
+(function addDefs() {
+  const defs = el("defs", {}, stage);
+  const p = el("pattern", {
+    id: "hatch", width: 7, height: 7, patternUnits: "userSpaceOnUse",
+    patternTransform: "rotate(45)",
+  }, defs);
+  el("rect", { width: 7, height: 7, fill: "#151b2b" }, p);
+  el("line", { x1: 0, y1: 0, x2: 0, y2: 7, stroke: "#333d59", "stroke-width": 3 }, p);
+})();
+
+function clearStage() {
+  while (stage.childNodes.length > 1) stage.removeChild(stage.lastChild);
+}
+
+function setPlaying(v) {
+  playing = v;
+  btnPlay.textContent = playing ? "暂停" : "播放";
+}
+
+function updateTimerBar(ms, active) {
+  timerFillEl.style.animation = "none";
+  void timerFillEl.offsetWidth;
+  if (active) {
+    timerTrackEl.classList.add("active");
+    timerFillEl.style.animation = `timerProgress ${ms}ms linear forwards`;
+  } else {
+    timerTrackEl.classList.remove("active");
+  }
+}
+
+function pauseForInteraction() {
+  clearTimeout(timer);
+  setPlaying(false);
+  updateTimerBar(0, false);
+}
+
+function makeInteractiveUI() {
+  interactiveBarEl.innerHTML = "";
+  interactiveBarEl.hidden = true;
+  return {
+    el: interactiveBarEl,
+    show() { interactiveBarEl.hidden = false; },
+    pause: pauseForInteraction,
+    label(txt) {
+      this.show();
+      const s = document.createElement("span");
+      s.className = "ib-lab";
+      s.textContent = txt;
+      interactiveBarEl.appendChild(s);
+      return s;
+    },
+    button(txt, onClick, active) {
+      this.show();
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ib-btn" + (active ? " active" : "");
+      b.textContent = txt;
+      b.addEventListener("click", () => { pauseForInteraction(); onClick(b); });
+      interactiveBarEl.appendChild(b);
+      return b;
+    },
+    readout(txt) {
+      this.show();
+      const s = document.createElement("span");
+      s.className = "ib-readout";
+      s.textContent = txt || "";
+      interactiveBarEl.appendChild(s);
+      return s;
+    },
+  };
+}
+
+function renderStepDots(scene) {
+  stepDotsEl.innerHTML = "";
+  scene.steps.forEach((_, idx) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = String(idx + 1);
+    b.setAttribute("aria-label", `第 ${idx + 1} 步`);
+    b.setAttribute("aria-current", idx === stepIdx ? "true" : "false");
+    b.classList.toggle("done", idx < stepIdx);
+    b.addEventListener("click", () => { stepIdx = idx; render(); });
+    stepDotsEl.appendChild(b);
+  });
+}
+
+function render() {
+  const scene = SCENES[sceneIdx];
+  const step = scene.steps[stepIdx];
+
+  sceneTitleEl.textContent = scene.title;
+  formulaBarEl.innerHTML = scene.formula;
+  narrationEl.innerHTML = step.text;
+  stepInfoEl.textContent = `第 ${sceneIdx + 1}/${SCENES.length} 幕 · 第 ${stepIdx + 1}/${scene.steps.length} 步`;
+  renderStepDots(scene);
+
+  clearStage();
+  step.draw(el("g", {}, stage), makeInteractiveUI());
+
+  btnPrev.disabled = sceneIdx === 0 && stepIdx === 0;
+  btnNext.disabled = sceneIdx === SCENES.length - 1 && stepIdx === scene.steps.length - 1;
+
+  Array.from(progressEl.children).forEach((b, i) => {
+    b.setAttribute("aria-current", i === sceneIdx ? "true" : "false");
+    b.classList.toggle("done", i < sceneIdx);
+  });
+
+  scheduleNext();
+}
+
+function scheduleNext() {
+  clearTimeout(timer);
+  if (!playing) {
+    updateTimerBar(0, false);
+    return;
+  }
+  const scene = SCENES[sceneIdx];
+  const step = scene.steps[stepIdx];
+  // 停留时间至少够读完旁白：每个字约 130 ms，再加 4 秒看图
+  const chars = step.text.replace(/<[^>]+>/g, "").length;
+  const ms = Math.max(step.ms || 4200, 4000 + chars * 130);
+
+  if (stepIdx < scene.steps.length - 1) {
+    updateTimerBar(ms, true);
+    timer = setTimeout(() => { stepIdx++; render(); }, ms);
+  } else if (autoAdvanceEl.checked && sceneIdx < SCENES.length - 1) {
+    const wait = ms + 900;
+    updateTimerBar(wait, true);
+    timer = setTimeout(() => { sceneIdx++; stepIdx = 0; render(); }, wait);
+  } else {
+    setPlaying(false);
+    updateTimerBar(0, false);
+  }
+}
+
+function gotoScene(i) {
+  sceneIdx = Math.max(0, Math.min(SCENES.length - 1, i));
+  stepIdx = 0;
+  setPlaying(true);
+  render();
+}
+
+function nextStep() {
+  const scene = SCENES[sceneIdx];
+  if (stepIdx < scene.steps.length - 1) { stepIdx++; render(); return; }
+  if (sceneIdx < SCENES.length - 1) gotoScene(sceneIdx + 1);
+}
+
+function prevStep() {
+  if (stepIdx > 0) { stepIdx--; render(); return; }
+  if (sceneIdx > 0) {
+    sceneIdx--;
+    stepIdx = SCENES[sceneIdx].steps.length - 1;
+    render();
+  }
+}
+
+/* 网址 #4-2 = 第 4 幕第 2 步（从 1 数），打开时停在那一步 */
+function applyHash() {
+  const m = /^#(\d+)(?:-(\d+))?$/.exec(location.hash);
+  if (!m) return false;
+  sceneIdx = Math.max(0, Math.min(SCENES.length - 1, Number(m[1]) - 1));
+  stepIdx = Math.max(0, Math.min(SCENES[sceneIdx].steps.length - 1, Number(m[2] || 1) - 1));
+  setPlaying(false);
+  return true;
+}
+
+SCENES.forEach((scene, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = scene.nav;
+  b.addEventListener("click", () => gotoScene(i));
+  progressEl.appendChild(b);
+});
+
+btnNext.addEventListener("click", nextStep);
+btnPrev.addEventListener("click", prevStep);
+btnReplay.addEventListener("click", () => { stepIdx = 0; setPlaying(true); render(); });
+btnPlay.addEventListener("click", () => {
+  if (playing) {
+    pauseForInteraction();
+    return;
+  }
+  const scene = SCENES[sceneIdx];
+  const atEnd = stepIdx === scene.steps.length - 1 &&
+    (!autoAdvanceEl.checked || sceneIdx === SCENES.length - 1);
+  if (atEnd) {
+    if (autoAdvanceEl.checked && sceneIdx === SCENES.length - 1) sceneIdx = 0;
+    stepIdx = 0;
+  }
+  setPlaying(true);
+  render();
+});
+autoAdvanceEl.addEventListener("change", () => { if (playing) render(); });
+window.addEventListener("hashchange", () => { if (applyHash()) render(); });
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") { e.preventDefault(); nextStep(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); prevStep(); }
+  else if (e.key === " ") { e.preventDefault(); btnPlay.click(); }
+  else if (e.key === "r" || e.key === "R") { btnReplay.click(); }
+});
+
+applyHash();
+render();
+</script>
+</body>
+</html>

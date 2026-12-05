@@ -48,7 +48,9 @@ src/llm_lab/                     自己的实现，读完一章把稳定代码�
   ├── appendix_a.py              PyTorch 入门：NeuralNetwork、ToyDataset、toy_data、compute_accuracy
   └── appendix_d.py              训练循环进阶：warmup + 余弦衰减（调度器）、梯度裁剪、train_model、可接着训练的 checkpoint
 tests/                           测试：拿自己的实现和 PyTorch/HF 的成熟实现对照
+visualizations/                  动画讲解（浏览器直接打开）：llm-journey.html 全书全景，attention-why.html 注意力
 scripts/check_env.py             环境自检
+scripts/llm_journey_numbers.py   给全景动画取数（GPT-2 对 Every effort moves you 的预测）
 data/                            数据集（不进 git）
 models/                          GPT-2 权重和训练出来的 checkpoint（不进 git）
 ```
