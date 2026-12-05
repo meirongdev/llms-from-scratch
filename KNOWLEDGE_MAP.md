@@ -216,7 +216,7 @@ flowchart TB
 
 ### ch03 · 注意力（attention）
 
-动画版讲解：[注意力：四个设计决策为什么存在](visualizations/attention-why.html)——8 幕，每幕先演「不这样会坏在哪里」。
+动画版讲解：[注意力：四个设计决策为什么存在](visualizations/attention-why.html)——7 幕：先搭出最简版，再看它的四个毛病各换来哪个设计决策。
 
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
