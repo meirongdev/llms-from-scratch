@@ -463,7 +463,8 @@ function matrix(g, opts) {
   const n = o.values.length;
   const mg = group(g, "", 0);
 
-  if (o.title) text(mg, o.x + (n * o.cell) / 2, o.y - 18, o.title, "caption hot", { "text-anchor": "middle" });
+  // 标题和列标签只差 12px 时，字形框会重叠 2px；抬到 26px 才真正分开
+  if (o.title) text(mg, o.x + (n * o.cell) / 2, o.y - 26, o.title, "caption hot", { "text-anchor": "middle" });
 
   (o.colLabels || DATA.words).forEach((lab, j) => {
     text(mg, o.x + j * o.cell + o.cell / 2, o.y - 6, lab, "axis-label", { "text-anchor": "middle" });
@@ -569,6 +570,13 @@ function gramMatrix(vecs) {
   return vecs.map((a) => vecs.map((b) => a.reduce((s, x, k) => s + x * b[k], 0)));
 }
 
+/* 余弦矩阵：去掉长度影响，只看方向。同样由 inputs 现算，不另存一份数 */
+function cosineMatrix(vecs) {
+  const dot = (a, b) => a.reduce((s, x, k) => s + x * b[k], 0);
+  const nrm = (v) => Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  return vecs.map((a) => vecs.map((b) => dot(a, b) / (nrm(a) * nrm(b))));
+}
+
 /* ============================================================
    幕次内容
    ============================================================ */
@@ -613,8 +621,8 @@ const SCENES = [
         },
       },
       {
-        ms: 6200,
-        text: "每个词是一个 3 维向量。<b>条子越长，向量越长</b>——这个细节幕 1 马上会用到。",
+        ms: 7000,
+        text: "每个词是一个 3 维向量，三段颜色就是它的第 1 / 2 / 3 个分量。<b>这些数字是书里手写的，逐维没有含义</b>——别去找「第 2 维等于什么」。<b>条子越长，向量越长</b>，这个细节幕 1 马上会用到。",
         draw(g) {
           tokens(g, { y: 36 });
           vectorBars(g, { x: 200, y: 112, rowH: 46, barH: 26, maxW: 340 });
@@ -664,14 +672,40 @@ const SCENES = [
       },
       {
         ms: 7200,
-        text: "为什么偏偏是这两个？看条形长度就懂了——<b>它们的向量最长</b>。点积同时受方向和长度影响，长向量天然得分高。",
+        text: "为什么偏偏是这两个？<b>第一个原因是长度</b>。点积同时受方向和长度影响，长向量天然得分高——<span class='num'>journey</span>、<span class='num'>starts</span> 恰好是条子最长的两个。",
         draw(g) {
           tokens(g, { y: 32 });
           vectorBars(g, { x: 200, y: 104, rowH: 44, barH: 24, maxW: 330 });
           caption(g, 660, 150, "分数最高的 journey、starts，");
           caption(g, 660, 178, "恰好就是条子最长的两个");
           caption(g, 660, 226, "这不是语义相关，", "bad");
-          caption(g, 660, 254, "是长度带来的偏置", "bad");
+          caption(g, 660, 254, "长度是第一个原因", "bad");
+        },
+      },
+      {
+        ms: 8600,
+        text: "<b>第二个原因藏在数据本身里。</b>18 个分量全是正数（0.05 ~ 0.89），6 个向量全挤在同一个卦限里，所以任意两个词的余弦都是正的：<b>最小 0.37，平均 0.77</b>。这份数据天生「谁都像谁」。",
+        draw(g) {
+          midCaption(g, 44, "再看数据本身：18 个分量全是正数（0.05 ~ 0.89）");
+          matrix(g, {
+            x: 310, y: 100, cell: 48, digits: 2, range: [0, 1], hotRow: 1,
+            values: cosineMatrix(DATA.inputs),
+            title: "余弦相似度：去掉长度，只看方向",
+          });
+          [
+            ["journey 与 starts", ""],
+            ["逐维差 +0.02 −0.02 −0.02", ""],
+            ["cosine  0.9997", "hot"],
+            ["夹角  1.46°", ""],
+          ].forEach((nt, i) => {
+            const lg = group(g, "", i + 2);
+            text(lg, 640, 130 + i * 30, nt[0], "vbar-label " + nt[1]);
+          });
+          caption(g, 640, 284, "作者只把 journey 的");
+          caption(g, 640, 308, "每个分量挪 0.02");
+          caption(g, 640, 332, "就得到了 starts");
+          midCaption(g, 424, "所以任意两词的余弦都是正的：最小 0.37，平均 0.77");
+          midCaption(g, 460, "这份数据天生「谁都像谁」，点积分不开它们", "bad");
         },
       },
       {
@@ -800,7 +834,7 @@ const SCENES = [
         text: "点积还有个更根本的问题：<span class='num'>a · b = b · a</span>，分数矩阵是<b>对称</b>的。「谁看谁」没有方向，模型学不到有方向的关系。",
         draw(g) {
           matrix(g, {
-            x: 350, y: 96, cell: 46,
+            x: 350, y: 96, cell: 48,
             values: gramMatrix(DATA.inputs), range: [0.45, 1.5],
             title: "X Xᵀ：沿对角线完全对称",
           });
@@ -839,7 +873,7 @@ const SCENES = [
         text: "加了 Q / K 之后分数矩阵<b>不再对称</b>：<span class='num'>Your</span> 看 <span class='num'>journey</span> 是 <span class='num'>1.3545</span>，反过来是 <span class='num'>1.2705</span>。方向出现了。",
         draw(g) {
           matrix(g, {
-            x: 350, y: 96, cell: 46,
+            x: 350, y: 96, cell: 48,
             values: DATA.qkvScores, range: [0.27, 1.86],
             title: "Q @ Kᵀ：不再对称",
           });
@@ -1087,7 +1121,7 @@ const SCENES = [
         draw(g) {
           const mask = DATA.words.map((_, i) => DATA.words.map((_, j) => j > i));
           matrix(g, {
-            x: 660, y: 100, cell: 46,
+            x: 660, y: 100, cell: 48,
             values: DATA.causalWeights, range: [0, 1], mask,
             showValues: false, title: "6 个位置同时训练",
           });
