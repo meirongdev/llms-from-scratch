@@ -214,6 +214,8 @@ flowchart TB
 
 ### ch03 · 注意力（attention）
 
+动画版讲解：[注意力：四个设计决策为什么存在](visualizations/attention-why.html)——8 幕，每幕先演「不这样会坏在哪里」。
+
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
 | 简化自注意力（self-attention）：点积（dot product）、softmax、加权和（weighted sum） | ch03 · 1、2 | — | ✅ | |
