@@ -221,7 +221,7 @@ flowchart TB
 | 知识点 | 学在哪 | 代码 | 状态 | 关联 |
 | --- | --- | --- | --- | --- |
 | 简化自注意力（self-attention）：点积（dot product）、softmax、加权和（weighted sum） | ch03 · 1、2 | — | ✅ | |
-| Q / K / V（query / key / value）、缩放点积（scaled dot-product） | ch03 · 3、4 | `ch03.SelfAttention` | ✅ | |
+| Q / K / V（query / key / value）、缩放点积（scaled dot-product） | ch03 · 3、4 | `ch03.SelfAttention` | ✅ | 权重（参数）≠ Q / K / V 本身（激活值）：KV cache 存的是后者；ch05 从 `c_attn` 拆出三个权重 |
 | 因果掩码（causal mask）+ dropout | ch03 · 5 | `ch03.CausalAttention` | ✅ | ch04 自回归生成：每个位置只看前文 |
 | 多头注意力（multi-head attention） | ch03 · 6 | `ch03.MultiHeadAttention` | ✅ | bonus：FlashAttention（`scaled_dot_product_attention`） |
 
@@ -233,7 +233,7 @@ flowchart TB
 | LayerNorm | ch04 · 2 | `ch04.LayerNorm` | ✅ | |
 | GELU、前馈网络（feed-forward network） | ch04 · 3 | `ch04.GELU`、`FeedForward` | ✅ | |
 | 残差连接（residual connection）；捷径（shortcut）防止梯度消失（vanishing gradient），LayerNorm 管尺度（scale）；Pre-LN | ch04 · 4 | — | ✅ | |
-| Transformer 块（Transformer block） | ch04 · 5 | `ch04.TransformerBlock` | ✅ | |
+| Transformer 块（Transformer block） | ch04 · 5 | `ch04.TransformerBlock` | ✅ | 「一层」= 一个块；每层一套独立的 Q / K / V 权重，头不是层 |
 | `GPTModel`、参数量（parameter count） | ch04 · 6 | `ch04.GPTModel` | ✅ | ch05 加载 GPT-2 权重 |
 | 自回归生成（autoregressive generation）、贪心解码（greedy decoding） | ch04 · 6 | `ch04.generate_text_simple` | ✅ | bonus：KV cache |
 

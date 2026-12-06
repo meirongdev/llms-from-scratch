@@ -109,6 +109,10 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 **步骤 6 · GPTModel 与文本生成**
 
 - `GPTModel`：`tok_emb` + `pos_emb` → `drop_emb` → `trf_blocks`（12 个 `TransformerBlock`）→ `final_norm` → `out_head`（`bias=False`），输出 `(b, n, vocab)` 的 logits。属性按这个顺序创建，种子相同，数字就能和官方逐位对上。
+- **「一层」= 一个 `TransformerBlock`**：说 GPT-2 small「12 层」，指的是 `trf_blocks` 里的 12 个块，也就是配置项 `n_layers`。三个容易混的地方：
+  - **每层的 Q / K / V 权重各自独立，不共享**：`nn.Sequential(*[TransformerBlock(cfg) for _ in range(n_layers)])` 每次调用都新建一套参数，所以 12 层就有 12 套 `W_query` / `W_key` / `W_value`。参数量里的「12 层 = 12 × 7,085,568」（步骤 5）就是证据。只算这三个矩阵：不带偏置时每层 3 × 768² = 1,769,472 个，12 层 21,233,664 个，约占 124M 的 17%。
+  - **同一个词在每层的 q / k / v 都不同**：不光权重不同，输入也不同。第 1 层的输入是 `tok_emb + pos_emb`（经过 `drop_emb`），第 l 层的输入是第 l−1 层的输出，也就是一路累加下来的残差流（residual stream，见 [Transformer 几何直觉与残差流](../docs/transformer-geometry-and-residual-stream.md)）；进注意力之前都先过 `norm1`。所以 KV cache 要每层各存一份。
+  - **头不是层**：多头是在一层之内把 768 维切成 12 个 64 维的头（ch03 步骤 6），GPT-2 small 一共是 12 层 × 12 头。另外 PyTorch 里 `nn.Linear` 也叫「层（layer）」，`W_query` 本身就是一个；但讨论 Transformer 时，「第几层」「每层一份」说的都是块。
 - 参数量：163,009,536（书里的写法）；去掉输出层 124,412,160（weight tying）；再加 12 × 2304 = 27,648 个 `qkv` 偏置，就是真实 GPT-2 的 124,439,808。内存 621.83 MB（float32）只是参数；训练还要梯度和 AdamW 的两份状态，大约 4 份。
 - weight tying：`out_head.weight = tok_emb.weight`。`nn.Linear(768, 50257)` 的权重是 `(50257, 768)`，和 embedding 表同形状，所以可行。绑定后 `out_head(h) = h @ E.T`，每个 token 的分数 = 向量与它的 embedding 的点积。`state_dict()` 里仍有两个 key，指向同一块内存；HF 的 GPT-2 文件只存 `wte`、没有 `lm_head.weight`，所以 ch05 加载时要自己把 `wte` 也赋给 `out_head`。书里没有绑定（作者发现不绑定更容易训练）。
 - 四个规模（只改 `emb_dim`、`n_layers`、`n_heads`）：用 `torch.device("meta")` 数参数，不占内存，1.5B 的模型也能数。「绑定 + `qkv_bias=True`」的参数量与 HF `GPT2LMHeadModel` 在四个规模上完全相同：124,439,808 / 354,823,168 / 774,030,080 / 1,557,611,200，也就是官方名字的 124M / 355M / 774M / 1558M。书的写法（不绑定、无 `qkv` 偏置）是 163,009,536 / 406,212,608 / 838,220,800 / 1,637,792,000。
