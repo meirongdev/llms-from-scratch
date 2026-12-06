@@ -8,7 +8,8 @@
 - [exercise-solutions.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/01_main-chapter-code/exercise-solutions.ipynb)
 - 书的参考实现：[llms_from_scratch/ch05.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/pkg/llms_from_scratch/ch05.py)
 - 本章全部材料（含 bonus）：[ch05](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05)
-- 现代实现对照：加载权重后和 HF `GPT2LMHeadModel.from_pretrained("openai-community/gpt2")` 对比 logits；训练加速：`torch.autocast("mps", dtype=torch.bfloat16)`、`torch.compile`。
+- 现代实现对照：加载权重后和 HF [`GPT2LMHeadModel.from_pretrained("openai-community/gpt2")`](https://huggingface.co/docs/transformers/model_doc/gpt2#transformers.GPT2LMHeadModel) 对比 logits（[权重仓库](https://huggingface.co/openai-community/gpt2)）；训练加速：[`torch.autocast("mps", dtype=torch.bfloat16)`](https://docs.pytorch.org/docs/stable/amp.html)、[`torch.compile`](https://docs.pytorch.org/docs/stable/generated/torch.compile.html)。
+- 原论文与文档：[GPT-2 论文](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf)；采样：[Fan et al. 2018](https://arxiv.org/abs/1805.04833)（top-k）、[Holtzman et al. 2019](https://arxiv.org/abs/1904.09751)（temperature 与截断采样）、[Hinton et al. 2015](https://arxiv.org/abs/1503.02531)（softmax 里的 temperature）、[HF · 文本生成策略](https://huggingface.co/docs/transformers/generation_strategies)；困惑度（perplexity）：[HF · Perplexity of fixed-length models](https://huggingface.co/docs/transformers/perplexity)、[Jurafsky & Martin · SLP3 第 3 章](https://web.stanford.edu/~jurafsky/slp3/3.pdf)；权重：[safetensors 文档](https://huggingface.co/docs/safetensors/index)、[huggingface_hub 文档](https://huggingface.co/docs/huggingface_hub/index)、[openai/gpt-2](https://github.com/openai/gpt-2)；保存与加载：[PyTorch · Saving and Loading Models](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html)、[Serialization semantics](https://docs.pytorch.org/docs/stable/notes/serialization.html)。
 
 ## 本章内容
 

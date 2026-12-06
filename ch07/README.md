@@ -8,13 +8,37 @@
 - [exercise-solutions.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch07/01_main-chapter-code/exercise-solutions.ipynb)
 - 书的参考实现：[llms_from_scratch/ch07.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/pkg/llms_from_scratch/ch07.py)
 - 本章全部材料（含 bonus）：[ch07](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch07)
-- 现代实现对照：HF 的 chat template（`tokenizer.apply_chat_template`）；评估可换成任何本地模型。
+- 现代实现对照：HF 的 chat template（[`tokenizer.apply_chat_template`](https://huggingface.co/docs/transformers/chat_templating)）；评估可换成任何本地模型。
+- 原论文与文档：指令数据：[Stanford Alpaca](https://crfm.stanford.edu/2023/03/13/alpaca.html)（[提示模板](https://github.com/tatsu-lab/stanford_alpaca)）、[Wang et al. 2022 · Self-Instruct](https://arxiv.org/abs/2212.10560)、[Ouyang et al. 2022 · InstructGPT](https://arxiv.org/abs/2203.02155)；只对回复算损失（练习 7.2）：[Shi et al. 2024](https://arxiv.org/abs/2405.14394)；少样本与上下文学习（in-context learning）：[Brown et al. 2020](https://arxiv.org/abs/2005.14165)；评委（LLM-as-a-judge）：[Zheng et al. 2023](https://arxiv.org/abs/2306.05685)；偏好微调（bonus）：[Rafailov et al. 2023 · DPO](https://arxiv.org/abs/2305.18290)；[`nn.CrossEntropyLoss`](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html)（`ignore_index`）；[HF · 文本生成策略](https://huggingface.co/docs/transformers/generation_strategies)（`eos_token_id`、`max_new_tokens`）。
 
 ## 本章内容
 
 Alpaca 格式 prompt → 自定义 collate（padding、`-100` 忽略 token）→ 微调 GPT-2 medium（355M）→ 请本地的大模型当评委给回复打分（书里用 Ollama 的 Llama 3 8B；这里用 oMLX 运行的 Gemma 4 26B-A4B）。
 
 GPT-2 权重：`llm_lab.download_gpt2(...)` 下载 safetensors 到 `models/`，不用书里依赖 TensorFlow 的 `gpt_download.py`。 官方 bonus 的 [weight-loading-hf-safetensors.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch05/02_alternative_weight_loading/weight-loading-hf-safetensors.ipynb) 里有一行注释，说 `openai-community/gpt2-medium` 的这个文件 “seems to have issues via `generate`”（没有说明原因）；遇到时改用 HF 上 `rasbt/gpt2-from-scratch-pytorch` 的 `gpt2-medium-355M.safetensors`（已是书中 GPTModel 的 key 命名）。**步骤 3 验证过，在本仓库的实现里没有这个问题**：用这个文件，和 HF 的 logits 最大差约 2e-4，贪心生成和书里的输出逐字相同（`tests/test_ch05.py` 里也有这条测试）。
+
+## 原理总览：模型为什么会停、怎么知道任务
+
+先读这一屏；数字都来自下面各步骤的实验。模型从头到尾只做一件事：根据前面所有 token 预测下一个 token。「输出多长」「做什么任务」都是从这件事里间接冒出来的。
+
+**1. 输出长度和输入长度不挂钩**：一次前向算出每个位置的 logits，生成时只取最后一个位置（`logits[:, -1, :]`，ch04 4.7）选出下一个 token，接到末尾，再来一次。读进去的长输入是「条件」：注意力把有用的信息一层层汇到最后一个位置（ch06 只看这个位置就能分类）。输入一次前向并行算完（预填充，prefill），输出只能一个个串行生成（解码，decode），所以很多 API 的输出 token 比输入贵。输入也不能无限长，受上下文窗口（context window）限制，输出的 token 也算在里面（GPT-2 是 1024）。反过来，输出短不代表想得少：推理模型会先生成一长串思考再作答，本机的 Inkling-2-Mini 调到最低也要先想约 200 个 token（见「本机注意」）。
+
+**2. 什么时候停，是模型自己预测的**：停下有三种情况：模型生成了结束符（GPT-2 是 `<|endoftext|>`，今天的聊天模型是模板里的回合结束符，如 `<|im_end|>`）；到了 `max_new_tokens` 上限；碰到调用方设的停止字符串。`llm_lab.ch05.generate` 的 `eos_id`、`max_new_tokens` 就是前两种。结束符是词表里的普通 token，每一步都和其他 token 竞争概率；collate 给每条数据补的那个 `<|endoftext|>` 是训练目标之一（步骤 2），模型因此学会「答完就停」，数据里的回复多长，它就学多长：
+
+| | 微调前 | 微调后 |
+| --- | --- | --- |
+| 结束符的损失（验证集，逐个 token） | 4.269（步骤 3） | 0.117（步骤 4） |
+| 停下来了吗 | 验证集前 5 条，35 个 token 内 0 条（步骤 3） | 测试集 110 条，256 个 token 内 108 条（步骤 5） |
+
+微调前的第 5 条已经写出了和期望一字不差的答案，接着又写了一个新的 `### Instruction:`：不是不会，是不知道该停。数据里回复的中位数只有 11 个 token（步骤 1），所以微调后的模型也答得短。今天的大模型，回答长短的风格是在指令微调和偏好对齐（RLHF、DPO）里塑造的，系统提示词（system prompt）里的要求也会影响它。
+
+**3. 没有「任务选择器」，任务写在输入文本里**：「知道要做什么」，意思是这段上下文让某一类续写变得最可能。分三种情况：
+
+- **只预训练过的基础模型只会续写**，任务只能靠格式暗示，比如先给几个例子再留空（少样本提示，few-shot prompting），靠的是上下文学习（in-context learning）。[ch03 步骤 6 补充](../ch03/README.md)里，GPT-2 small 看到重复的随机序列，第二遍的损失从 12.302 降到 0.196，归纳头就是这种「照着前文往下写」的能力。微调前的 GPT-2 medium 能模仿 `### …` 的格式，自己编出 `### Verb:`、`### Answer:`，但不知道这是要它回答（步骤 3）。
+- **指令微调（本章）**让模型学到：`### Response:` 后面是满足上面那条指令的回答，答完输出结束符。今天的模型用带角色的聊天模板（system / user / assistant，用特殊 token 分隔），之后还会做偏好对齐。
+- **分类微调（ch06）把任务写死在结构里**：输出头只有 2 个类别，模型只能输出这两种。任务写进结构，一个模型只能做一件事；写进文本，同一个模型能做很多事，今天的大模型走的是后一条路。
+
+**4. 「知道任务」很依赖格式和训练时一致**：模板部分的损失从 3.449 降到 0.014，几乎是背下来的（步骤 4）；提示词里带上 `### Response:` 时，验证集前 5 条全部停下，不带时只有 4 条（步骤 4）；只对回复算损失训练出来的模型，用不带标题的提示词时，110 条里 94 条是空回复，在指令后面直接输出了结束符（步骤 5）。模型并没有一个单独「理解任务」的步骤：最后一个位置通过注意力读到指令里的词，输出的只是统计上最可能的续写。所以指令含糊时，它会按训练数据里最常见的理解去猜。
 
 ## 前置知识与学习材料
 

@@ -8,7 +8,8 @@
 - [exercise-solutions.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch06/01_main-chapter-code/exercise-solutions.ipynb)
 - 书的参考实现：[llms_from_scratch/ch06.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/pkg/llms_from_scratch/ch06.py)
 - 本章全部材料（含 bonus）：[ch06](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch06)
-- 现代实现对照：HF `GPT2ForSequenceClassification`；`sklearn.metrics`（ref 组）算 precision/recall。
+- 现代实现对照：HF [`GPT2ForSequenceClassification`](https://huggingface.co/docs/transformers/model_doc/gpt2#transformers.GPT2ForSequenceClassification)；[`sklearn.metrics`](https://scikit-learn.org/stable/api/sklearn.metrics.html)（ref 组）算 precision/recall（[`precision_recall_fscore_support`](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.precision_recall_fscore_support.html)）。
+- 原论文与数据：[Radford et al. 2018](https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf)（预训练加微调的范式，在预训练模型上接线性输出层）；[UCI · SMS Spam Collection](https://archive.ics.uci.edu/dataset/228/sms+spam+collection)；[`nn.CrossEntropyLoss`](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html)；[PyTorch · Autograd mechanics](https://docs.pytorch.org/docs/stable/notes/autograd.html)（`requires_grad` 冻结参数，本仓库的说明见 [冻结参数是什么意思](../appendix-E/freezing.md)）；[Vaswani et al. 2017](https://arxiv.org/abs/1706.03762)（因果掩码为什么让最后一个位置看到全部前文）。
 
 ## 本章内容
 

@@ -5,7 +5,8 @@
 - [appendix-E.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/appendix-E/01_main-chapter-code/appendix-E.ipynb)
 - 书的参考实现：[llms_from_scratch/appendix_e.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/pkg/llms_from_scratch/appendix_e.py)
 - 本章全部材料（含 bonus）：[appendix-E](https://github.com/rasbt/LLMs-from-scratch/tree/main/appendix-E)
-- 现代实现对照：HF `peft` 的 `LoraConfig` / `get_peft_model`（需要时 `uv add --group ref peft`）；PyTorch 的 `torch.nn.utils.parametrize`（把 LoRA 写成权重的参数化）。
+- 现代实现对照：HF `peft` 的 [`LoraConfig`](https://huggingface.co/docs/peft/package_reference/lora#peft.LoraConfig) / [`get_peft_model`](https://huggingface.co/docs/peft/package_reference/peft_model#peft.get_peft_model)（需要时 `uv add --group ref peft`）；PyTorch 的 [`torch.nn.utils.parametrize`](https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.parametrize.register_parametrization.html)（把 LoRA 写成权重的参数化，[教程](https://docs.pytorch.org/tutorials/intermediate/parametrizations.html)）。
+- 原论文与文档：[Hu et al. 2021 · LoRA](https://arxiv.org/abs/2106.09685)；低秩的证据：[Aghajanyan et al. 2020](https://arxiv.org/abs/2012.13255)；全量微调的内存账（优化器状态，optimizer state）：[Rajbhandari et al. 2019 · ZeRO](https://arxiv.org/abs/1910.02054)、[Kingma & Ba 2014](https://arxiv.org/abs/1412.6980)；PEFT：[LoRA 概念](https://huggingface.co/docs/peft/conceptual_guides/lora)、[LoRA 开发指南（含合并）](https://huggingface.co/docs/peft/developer_guides/lora)；[`torch.linalg.svd`](https://docs.pytorch.org/docs/stable/generated/torch.linalg.svd.html)（奇异值）；[PyTorch · Autograd mechanics](https://docs.pytorch.org/docs/stable/notes/autograd.html)（冻结）。
 
 ## 本章内容
 

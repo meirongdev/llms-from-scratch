@@ -42,6 +42,12 @@ Attention(Q, K, V) = softmax( Q Kᵀ / √d_k ) V
 >
 > 可学习的权重是「模型」本身，学一次一直用；后两列是「这句话」的结果，每次重算。生成时的键值缓存（KV cache）存的是中间这一列里的 K、V（每层、每个头各一份），不是权重，见 [注意力动画](../visualizations/attention-why.html) 第 5 幕第 7–8 步。忘了用 `nn.Parameter` 登记，参数个数是 0，不报错，权重悄悄不被训练（步骤 4）。
 
+> **「QKV 只是在理解输入，还没在生成答案」**：对一半，但分界线画错了地方。模型里没有一个叫「生成」的部件跟注意力对置——整个模型是一个函数 `logits = model(in_idx)`，生成是 `ch04` 的 `generate_text_simple` 反复跑那几行：取最后一个位置的分数、softmax、`argmax`、把选中的 token 接回输入再算一遍。训练和生成跑同一段代码、同一份权重，没有开关；生成时 QKV 照旧算所有位置，只是只有最后一个位置的输出被用到。
+>
+> 成立的那半是**分工**：注意力负责搬信息，`out_head`（768 → 50,257）负责把向量翻译成词表上的分数，中间还隔着 `out_proj`、残差、前馈网络、`final_norm`。而且输出不是答案，是下一个 token 的概率分布——参数随机时它接近均匀，见 ch05 的实验记录。「理解 vs 生成」的二分来自 encoder-decoder 和 BERT；真按那个分法，QKV 恰恰是「理解」交给「生成」的接口：decoder 的 Q 去查 encoder 的 K、V（见 [Transformer 几何直觉与残差流](../docs/transformer-geometry-and-residual-stream.md)）。
+>
+> 一句话：QKV 是每一层的信息路由，产出的是表示；所谓生成，是把这个模型对越来越长的序列反复调用。
+
 **3. 因果掩码和 dropout（步骤 5）**：GPT 在位置 `i` 只能看 `≤ i` 的词，否则训练时等于偷看答案，推理时又没有后面的词。做法是 softmax **之前**把上三角的分数填成 `-inf`，`exp(-inf) = 0`，所以每行的和仍是 1：
 
 ```
@@ -96,7 +102,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 | --- | --- | --- | --- |
 | 3.3 简化自注意力 | 点积、注意力分数、softmax 归一化 | 向量点积与相似度 | 3Blue1Brown [神经网络系列](https://www.3blue1brown.com/topics/neural-networks)；先回看 ch02 notebook 6.7 里那个三行的最简自注意力 |
 | 3.3.2、3.4.1 | 矩阵乘法、转置、`(batch, tokens, dim)` 的形状变化 | 张量运算 | [Appendix A](../appendix-A/README.md) 的 A.2 |
-| 3.4.1 为什么除以 `√d_k`（notebook 步骤 3 的 3.5） | softmax 饱和：权重接近 one-hot（最大的接近 1、其余接近 0），梯度趋近 0 | one-hot（只有一个 1 的向量）；softmax 的行为 | one-hot：[《动手学深度学习》§3.4](https://zh.d2l.ai/chapter_linear-networks/softmax-regression.html) 的「独热编码」；`√d_k` 的推导：[§10.3.3 缩放点积注意力](https://zh.d2l.ai/chapter_attention-mechanisms/attention-scoring-functions.html)、[原论文](https://arxiv.org/abs/1706.03762) §3.2.1 |
+| 3.4.1 为什么除以 `√d_k`（notebook 步骤 3 的 3.5） | softmax 饱和：权重接近 one-hot（最大的接近 1、其余接近 0），梯度趋近 0 | one-hot（只有一个 1 的向量）；softmax 的行为 | one-hot：[《动手学深度学习》§3.1 softmax 回归](https://zh.d2l.ai/chapter_linear-classification/softmax-regression.html)里的独热编码；`√d_k` 的推导：[§10.2.1.2 得分方差与 1/√d 因子](https://zh.d2l.ai/chapter_attention/attention-scoring.html)、[原论文](https://arxiv.org/abs/1706.03762) §3.2.1 |
 | 3.4.2 起 | 用 `nn.Module`、`nn.Linear` 写网络层 | 自己写网络层 | Appendix A 的 A.5 |
 | 3.5 因果注意力 | 为什么掩码、为什么不能看后面 | 语言模型的训练目标 | ch02 步骤 5 的「最小核心」和「零基础版」 |
 | 3.6 多头注意力 | 张量的 reshape 与转置 | 张量运算 | Appendix A 的 A.2 |
@@ -176,6 +182,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 - 掩码的两种做法数值相同：A 先 softmax、乘下三角（`torch.tril`）、再除以行和；B 在 softmax 之前把上三角的分数填成 `-inf`（`torch.triu(..., diagonal=1)` + `masked_fill`），`exp(-inf) = 0`，每行的和天然是 1。B 更直接，书采用。A 里 softmax 分母含未来词不会泄露：归一化后等价于只在过去的词上做 softmax。
 - 两个坑：A 里 `sum(dim=-1, keepdim=True)` 忘了 `keepdim`，不报错，每行的和不再是 1（变成「每一列除以一个数」）；B 里 `diagonal=0` 会把对角线也遮住，第 1 行整行 `-inf`，softmax 得到 `nan`（`0/0`）。`diagonal=1` 保证每行至少有一个位置可看。
 - dropout：训练时随机置 0，留下的放大 `1/(1-p)`，让期望不变；放在 softmax 之后；`eval()` 时恒等。0 的位置丢不丢都是 0，不破坏因果性。模块默认在 train 模式，推理前忘了 `eval()`，输出每次都不同。
+- 对注意力权重做 dropout 是 GPT-2 的做法，今天的开源模型把它关掉了：Qwen3-8B 的 `config.json` 里是 `attention_dropout: 0.0`（2026-12-06 核）。本仓库保留它，是为了和 `GPT_CONFIG_124M` 的 `drop_rate = 0.1` 对得上。
 - `CausalAttention`：`.T` 换成 `transpose(-2, -1)` 以支持 batch；掩码用 `register_buffer`（不是参数，不被训练，但随 `.to(device)` 移动、进 `state_dict()`）；序列更短时取 `mask[:n, :n]`。与 `F.scaled_dot_product_attention(..., is_causal=True)` 一致。SDPA 是函数、不知道 train / eval，用它的 `dropout_p` 要自己写 `self.p if self.training else 0.0`。
 - 因果性的两种验证：只改最后一个词，前 5 个位置输出变化量为 0；只输入前 4 个词，输出等于完整序列的前 4 个位置。一次前向能同时训练 `L` 个预测任务，靠的就是这个性质（ch02 的「一个窗口是 `L` 个预测任务」）。
 
@@ -226,7 +233,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
   - KV 头很少：Llama 3 全系是 8 个，一是 KV cache 的内存预算，二是 8 卡张量并行（tensor parallelism）时每张卡正好放一组 K/V。
   - Qwen4-35B-A3B 的 40 层里只有 10 层是 softmax 注意力，其余 30 层是线性注意力（linear attention），也是多头的（16 个 key 头、32 个 value 头）；配置里有 `output_gate_type: sigmoid`，即注意力输出加门控。
 - **这个超参数不敏感**：缩放定律（scaling laws）研究发现，参数量固定时，层数、宽度、每个头的维度这些「形状」参数在很宽的范围内对损失影响都很小。自己从零训：`head_dim` 取 64，头数 = 宽度 ÷ 64（384 维 → 6 头，nanoGPT 的莎士比亚字符级配置就是 6 层 6 头 384 维；768 维 → 12 头）；在乎推理速度或长上下文就加 GQA，KV 头取 Q 头的 1/4 ~ 1/8。用现成模型则不能改头数，除非重新训练。
-- 延伸阅读（按标题搜）：Vaswani et al. 2017 *Attention Is All You Need*（3.2.2 节和表 3 的消融）；Elhage et al. 2021 *A Mathematical Framework for Transformer Circuits*（每个头是独立部件、QK / OV）；Olsson et al. 2022 *In-context Learning and Induction Heads*；Wang et al. 2022 *Interpretability in the Wild*（GPT-2 small 的 IOI 回路）；Wu et al. 2024 *Retrieval Head Mechanistically Explains Long-Context Factuality*；Xiao et al. 2023 *Efficient Streaming Language Models with Attention Sinks*；Michel et al. 2019 *Are Sixteen Heads Really Better than One?*；Voita et al. 2019 *Analyzing Multi-Head Self-Attention*；Bhojanapalli et al. 2020 *Low-Rank Bottleneck in Multi-head Attention Models*；Kaplan et al. 2020 *Scaling Laws for Neural Language Models*；Shazeer 2019（MQA）；Ainslie et al. 2023（GQA）；DeepSeek-V2 技术报告（MLA）。
+- 延伸阅读：[Vaswani et al. 2017 *Attention Is All You Need*](https://arxiv.org/abs/1706.03762)（3.2.2 节和表 3 的消融）；[Elhage et al. 2021 *A Mathematical Framework for Transformer Circuits*](https://transformer-circuits.pub/2021/framework/index.html)（每个头是独立部件、QK / OV）；[Olsson et al. 2022 *In-context Learning and Induction Heads*](https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html)；[Wang et al. 2022 *Interpretability in the Wild*](https://arxiv.org/abs/2211.00593)（GPT-2 small 的 IOI 回路）；[Wu et al. 2024 *Retrieval Head Mechanistically Explains Long-Context Factuality*](https://arxiv.org/abs/2404.15574)；[Xiao et al. 2023 *Efficient Streaming Language Models with Attention Sinks*](https://arxiv.org/abs/2309.17453)；[Michel et al. 2019 *Are Sixteen Heads Really Better than One?*](https://arxiv.org/abs/1905.10650)；[Voita et al. 2019 *Analyzing Multi-Head Self-Attention*](https://arxiv.org/abs/1905.09418)；[Bhojanapalli et al. 2020 *Low-Rank Bottleneck in Multi-head Attention Models*](https://arxiv.org/abs/2002.07028)；[Kaplan et al. 2020 *Scaling Laws for Neural Language Models*](https://arxiv.org/abs/2001.08361)；[Shazeer 2019（MQA）](https://arxiv.org/abs/1911.02150)；[Ainslie et al. 2023（GQA）](https://arxiv.org/abs/2305.13245)；[DeepSeek-V2 技术报告（MLA）](https://arxiv.org/abs/2405.04434)。
 
 **沉淀到 `src/llm_lab/ch03.py`**
 

@@ -7,7 +7,8 @@
 - [exercise-solutions.ipynb](https://github.com/rasbt/LLMs-from-scratch/blob/main/ch04/01_main-chapter-code/exercise-solutions.ipynb)
 - 书的参考实现：[llms_from_scratch/ch04.py](https://github.com/rasbt/LLMs-from-scratch/blob/main/pkg/llms_from_scratch/ch04.py)
 - 本章全部材料（含 bonus）：[ch04](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04)
-- 现代实现对照：`nn.LayerNorm`（书里的 LayerNorm 与它等价）、`nn.GELU(approximate="tanh")`；HF `transformers.GPT2Model`。
+- 现代实现对照：[`nn.LayerNorm`](https://docs.pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html)（书里的 LayerNorm 与它等价）、[`nn.GELU(approximate="tanh")`](https://docs.pytorch.org/docs/stable/generated/torch.nn.GELU.html)；HF [`transformers.GPT2Model`](https://huggingface.co/docs/transformers/model_doc/gpt2#transformers.GPT2Model)。
+- 原论文与文档：[Ba et al. 2016](https://arxiv.org/abs/1607.06450)（层归一化，LayerNorm）；[Hendrycks & Gimpel 2016](https://arxiv.org/abs/1606.08415)（GELU）；[He et al. 2015](https://arxiv.org/abs/1512.03385)（残差连接，residual connection）；[Xiong et al. 2020](https://arxiv.org/abs/2002.04745)（Pre-LN）；[Vaswani et al. 2017](https://arxiv.org/abs/1706.03762)（Transformer 块）；[GPT-2 论文](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf)；[Press & Wolf 2016](https://arxiv.org/abs/1608.05859)（输出层与词嵌入共享权重，weight tying）；教程：[D2L 11.1 Transformer 块](https://zh.d2l.ai/chapter_transformers/transformer-block.html)、[11.2 GPT](https://zh.d2l.ai/chapter_transformers/gpt.html)。
 
 ## 本章内容
 
@@ -88,16 +89,18 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 **步骤 4 · 残差连接**
 
 - 残差连接（shortcut / skip）：`y = x + F(x)`。反向传播时 `∂y/∂x = 1 + ∂F/∂x`，多了一条「直通」的路，梯度原样传回去；没有捷径时要连续乘上很多个 `F'`（通常小于 1），指数级变小，就是梯度消失。
+- **为什么叫「残差」**：设这一层理想的映射是 `H(x)`，有了捷径，分支 `F` 只需要学 `H(x) − x`，也就是相对「原样输出」还差多少，这个差就是残差（residual，出自 ResNet，He et al. 2015）。所以有捷径时每层只学「增量」：分支最后一层置零，整个网络就是恒等函数（输出 == 输入）。和统计里「残差 = 真实值 − 预测值」的误差不是一回事，跟损失函数无关。
+- **它是模型结构，不是训练步骤**：训练循环是「前向 → 算损失 → 反向 → 更新参数」（ch05），残差只是前向计算里的一次加法，训练和推理都一样走，推理时也不能去掉（模型是带着它训练出来的）。在 GPT 里，每个 Transformer 块有两处（注意力一处、前馈一处，见步骤 5），GPT-2 small 的 12 个块一共 24 次；从嵌入到 `final_norm` 的这条主线叫残差流（residual stream），每个子层经 LayerNorm 从上面读、用 `+` 写回（这个视角见 [Transformer 几何直觉与残差流](../docs/transformer-geometry-and-residual-stream.md)）。它的好处主要在训练时兑现：反向传播有直通路，刚初始化时每个块又接近恒等，深层网络才训得动。
 - 书里的实验：5 层 `Linear + GELU`（宽度 3，最后一层 3 → 1），没有捷径时第 0 层梯度 `2.0e-4`，是最后一层（`5.0e-3`）的约 1/25；有捷径时各层都在 `0.2 ~ 1.3`。最后一层形状变了，没法加捷径，所以代码里要判断 `x.shape == layer_output.shape`。
 - 形状不同时**不一定报错**：`(1, 3) + (1, 1)` 会悄悄广播，和 ch03、步骤 2 的 `dim`、`keepdim` 同一类「不报错但结果错」的坑。GPT 靠设计满足「形状相同」：注意力 `d_out = emb_dim`，前馈网络最后压回 `emb_dim`。
-- **只有捷径不够**（补充实验，宽度 16、默认初始化、没有训练）：80 层时，没有捷径的第 0 层梯度下溢成 0；只有捷径时激活逐层变大（标准差 `2.6×10⁶`），梯度爆炸到 `9.7×10¹⁰`；捷径加分支里的 LayerNorm（`x + F(LayerNorm(x))`，Pre-LN）则稳定在 `10⁻²` 量级，激活只缓慢增长到 3。结论：**捷径管梯度不消失，LayerNorm 管尺度不失控**，这就是步骤 5 里 Transformer 块的结构。GPT-2 论文还提到把残差分支上的权重在初始化时缩小 `1/√N`，书里的代码没做。
+- **只有捷径不够**（补充实验，宽度 16、默认初始化、没有训练）：80 层时，没有捷径的第 0 层梯度下溢成 0；只有捷径时激活逐层变大（标准差 `2.6×10⁶`），梯度爆炸到 `9.7×10¹⁰`；捷径加分支里的 LayerNorm（`x + F(LayerNorm(x))`，Pre-LN）则稳定在 `10⁻²` 量级，激活只缓慢增长到 3。结论：**捷径管梯度不消失，LayerNorm 管尺度不失控**，这就是步骤 5 里 Transformer 块的结构。
+- **初始化时缩小残差分支（书里没做）**：每次残差加法都往主线上叠一份方差，N 次叠下来，激活会随深度变大。GPT-2 论文的办法是初始化时把残差分支上的权重缩小 `1/√N`（N 是残差层数，每块 2 个，GPT-2 small 是 24），这样不管多深，叠加的总量都差不多。HF 的 `GPT2PreTrainedModel` 就这么做：注意力和 MLP 的 `c_proj` 用标准差 `0.02 / √(2 × n_layer)` 初始化。实测（GPT-2 small 随机初始化，seed 123）：书里的默认初始化下，残差流的标准差从嵌入后的 1.413 涨到第 12 块之后的 1.594；把注意力的 `out_proj` 和前馈的第二层乘上 `1/√24`，只涨到 1.423。12 层、嵌入初始化是 `N(0, 1)` 时影响不大，所以书里不做也能训；层数越多越重要（上一条 80 层「只有捷径」时，激活涨到 `2.6×10⁶`）。
 - plain 网络的激活稳定在 0.08 左右（偏置撑住了前向的尺度），梯度却照样消失：前向的尺度和反向的梯度是两回事。
-- 另一个视角：有捷径时，每层只学「增量」，分支最后一层置零则整个网络是恒等函数（输出 == 输入）。
 - 调试时踩过的坑：第一次让输出头也带 GELU，40 层有捷径时激活太大，最后一层 GELU 的输入是 -110，落进深负区，梯度恰好是 0，会被误认成梯度消失。所以补充实验里输出头用纯线性。
 
 **步骤 5 · TransformerBlock**
 
-- 块的结构（Pre-LN）：`x = x + Dropout(att(norm1(x)))`，再 `x = x + Dropout(ff(norm2(x)))`。LayerNorm 在分支里，捷径上没有，是步骤 4 的结论。原始 Transformer 是 Post-LN（相加之后再归一化）；GPT-2 把 LayerNorm 挪到子块输入处，并在最后一个块之后多加一个（`final_norm`）。据报告 Pre-LN 让深层模型更容易训练。
+- 块的结构（Pre-LN）：`x = x + Dropout(att(norm1(x)))`，再 `x = x + Dropout(ff(norm2(x)))`。LayerNorm 在分支里，捷径上没有，是步骤 4 的结论。原始 Transformer 是 Post-LN（相加之后再归一化）；GPT-2 把 LayerNorm 挪到子块输入处，并在最后一个块之后多加一个（`final_norm`）。据报告 Pre-LN 让深层模型更容易训练。现在的主流模型仍是「Pre-Norm + 残差」这个骨架，只是 LayerNorm 多半换成了 RMSNorm（步骤 2）；也有在子层前后都归一化的（Gemma 2，三明治式归一化，sandwich norm），或把归一化放到分支输出端的（OLMo 2）。研究前沿有超连接（hyper-connections），把一条残差流扩成几条、让模型自己学怎么混合，还没进入主流。
 - 组装：注意力用 `llm_lab.ch03.MultiHeadAttention`，前馈是步骤 3 的 `FeedForward`，两个 `LayerNorm` 来自步骤 2，再加一个 `drop_shortcut`。属性名沿用书里的：`att`、`ff`、`norm1`、`norm2`、`drop_shortcut`。输入输出都是 `(b, n, emb_dim)`，所以能堆叠。
 - dropout 有三处：注意力内部（对注意力权重）、两个子层输出加回捷径之前（共用同一个 `drop_shortcut`，没有参数）、再加上步骤 1 的 `drop_emb`。块里只有两个 `nn.Dropout` 模块（`att.dropout`、`drop_shortcut`）。`train()` 时同一输入两次结果不同，`eval()` 时相同；推理前忘了 `eval()` 不报错。
 - 一个块 `7,085,568` = 注意力 2,360,064 + 前馈 4,722,432 + 2 个 LayerNorm 3,072，与步骤 3 的预告一致。`qkv_bias=True`（OpenAI 原版）时是 `7,087,872`；加上 `wte`（38,597,376）、`wpe`（786,432）、`ln_f`（1,536）正好是 ch02 里数到的 GPT-2 文件的 124,439,808。
@@ -157,6 +160,7 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 | 2026-12-01 | 步骤 4：宽度 16，5 / 10 / 20 / 40 / 80 层，第 0 层权重梯度的中位数（5 个种子），plain / res / res_ln | plain `4.59e-05 / 4.67e-08 / 3.68e-13 / 6.57e-24 / 0`；res `3.14e-02 / 1.22e-01 / 7.24 / 8.11e+01 / 9.67e+10`；res_ln `6.73e-02 / 6.87e-02 / 7.83e-02 / 2.30e-02 / 1.53e-02` |
 | 2026-12-01 | 步骤 4：同一组实验，进入输出头之前激活的标准差（中位数） | plain 约 0.08（各深度几乎不变）；res `1.05 / 1.41 / 5.24 / 521 / 2.63e+06`；res_ln `1.05 / 1.32 / 1.54 / 2.56 / 3.00` |
 | 2026-12-01 | 步骤 4：12 个 `ResidualBlock`（宽度 8），分支最后一层置零前后 | 随机初始化：输出和输入的最大差 3.166；置零后 `torch.equal(输出, 输入)` 为 True |
+| 2026-12-06 | 步骤 4：`GPTModel(GPT_CONFIG_124M)` 随机初始化（`manual_seed(123)`，`drop_rate=0`，`eval()`），4 × 256 个随机 token，每个块输出（残差流）的标准差；对照：每块的 `att.out_proj` 和 `ff.layers[2]` 的权重乘 `1/√24` | 嵌入后 1.413（tok + pos 两个 `N(0, 1)` 相加，约 √2）。默认初始化：块 1 / 3 / 6 / 9 / 12 之后 1.428 / 1.458 / 1.503 / 1.548 / 1.594；缩放后 1.414 / 1.415 / 1.418 / 1.420 / 1.423 |
 | 2026-12-01 | 步骤 5：`TransformerBlock(GPT_CONFIG_124M)`，输入 `(2, 4, 768)`（`manual_seed(123)`） | 输出 `(2, 4, 768)`，与官方一致；块里只有 `att.dropout` 和 `drop_shortcut` 两个 `Dropout`（`p = 0.1`）；`train()` 同一输入两次结果不同，`eval()` 相同 |
 | 2026-12-01 | 步骤 5：一个块的参数量 | 注意力 2,360,064、前馈 4,722,432、norm1 / norm2 各 1,536，合计 7,085,568，与步骤 3 的预告一致；`qkv_bias=True` 时 7,087,872（多 3 × 768 = 2,304）；`wte` + `wpe` + 12 × 7,087,872 + `ln_f` = 124,439,808，与 ch02 的 GPT-2 文件一致 |
 | 2026-12-01 | 步骤 5：整个块的因果性（`eval()`，6 个 token） | 改位置 5：变化量 `[0, 0, 0, 0, 0, 1.6]`；改位置 2：`[0, 0, 1.8, 0.39, 0.34, 0.32]`，位置 0、1 严格为 0 |
