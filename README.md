@@ -4,6 +4,8 @@
 
 书的官方仓库：[rasbt/LLMs-from-scratch](https://github.com/rasbt/LLMs-from-scratch)
 
+**范围**：这本书只到预训练（pretraining）和微调（finetuning，ch06 ~ ch07、附录 E）。后训练（post-training）里更进一步的内容，如推理时扩展（inference-time scaling）、带可验证奖励的强化学习（RLVR，GRPO）、蒸馏（distillation），不在这个仓库里，在作者的另一本书《[Build a Reasoning Model (From Scratch)](https://github.com/rasbt/reasoning-from-scratch)》里学。
+
 ## 技术栈
 
 | 组件 | 版本 | 说明 |
