@@ -58,7 +58,7 @@ ch04 是第一次把前面的零件**组装成完整的模型**，代码量大�
 
 - 数据流：token ID `(b, n)` → `tok_emb` + `pos_emb`（位置表 `(n, d)` 沿 batch 广播）→ dropout → `trf_blocks` × `n_layers` → `final_norm` → `out_head` → logits `(b, n, vocab)`。
 - 只有进出口的形状变，中间的 dropout、Transformer 块、归一化都保持 `(b, n, d)`，所以能堆叠任意多层，层数只是配置项 `n_layers`。
-- 配置项：`emb_dim` 是宽度，`n_layers` 是深度，`n_heads` 把宽度切成头（`head_dim = 768 / 12 = 64`）；`context_length` 是位置表的行数，`vocab_size` 决定 embedding 表和输出层的大小。`qkv_bias=False` 适合从头训练，但 OpenAI 原版 GPT-2 的 Q / K / V 带偏置，ch05 加载预训练权重时要改成 `True`。
+- 配置项：`emb_dim` 是宽度，`n_layers` 是深度，`n_heads` 把宽度切成头（`head_dim = 768 / 12 = 64`；头数怎么选、现代模型的 Q 总维度可以不等于宽度，见 [ch03 步骤 6 补充](../ch03/README.md)）；`context_length` 是位置表的行数，`vocab_size` 决定 embedding 表和输出层的大小。`qkv_bias=False` 适合从头训练，但 OpenAI 原版 GPT-2 的 Q / K / V 带偏置，ch05 加载预训练权重时要改成 `True`。
 - logits 是每个位置对词表里每个 token 的打分，还没经过 softmax；`logits[b, j]` 是读到前 `j+1` 个 token 之后对下一个 token 的打分。训练用所有位置，生成只用最后一个位置。
 - 占位模块（`DummyTransformerBlock`、`DummyLayerNorm`）什么都不做，用来先验证数据流和形状，再逐个换成真零件。
 - 未训练的模型对 5 万个 token 没有明确偏好（最大概率约 3×10⁻⁴），所以 ch04 的生成结果是乱码，要等 ch05。

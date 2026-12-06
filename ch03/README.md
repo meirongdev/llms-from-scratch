@@ -53,9 +53,9 @@ Attention(Q, K, V) = softmax( Q Kᵀ / √d_k ) V
 
 验收的性质是因果性：**改后面的词，前面位置的输出不变**。ch02 里「一个窗口是 `L` 个预测任务」，能在一次前向里同时训练，靠的就是它。dropout 放在 softmax 之后，只在 train 模式生效；掩码存成 `register_buffer`。
 
-**4. 多头（步骤 6）**：把 `d_out` 拆成 `h` 个头，每个头在 `head_dim = d_out / h` 维里各做一遍完整的注意力，拼接后再过一个 `out_proj`。拆头版用 `view` + `transpose` 变成 `(b, h, n, head_dim)`，一次批量矩阵乘法算完所有头；缩放用 `head_dim`，不是 `d_out`。GPT-2 small 是 768 维 12 头，`head_dim = 64`。
+**4. 多头（步骤 6）**：把 `d_out` 拆成 `h` 个头，每个头在 `head_dim = d_out / h` 维里各做一遍完整的注意力，拼接后再过一个 `out_proj`。拆头版用 `view` + `transpose` 变成 `(b, h, n, head_dim)`，一次批量矩阵乘法算完所有头；缩放用 `head_dim`，不是 `d_out`。GPT-2 small 是 768 维 12 头，`head_dim = 64`。为什么要多头：softmax 每行和为 1，一个头对每个位置只能取一种加权平均；多头让每个位置同时按几种方式取信息。分工不是设计的，是训练中自发分化出来的；头数的惯例是先定 `head_dim`（早期 64，现在多为 128），头数随宽度走。详见步骤 6 补充。
 
-**成本与局限**：每个头有一张 `n × n` 的分数矩阵，1024 个词就是 1,048,576 个数，所以长上下文很贵（生产代码用 SDPA 的融合 kernel）。「不同的头关注不同的关系」是设计的动机，我们没有训练，没验证过。
+**成本与局限**：每个头有一张 `n × n` 的分数矩阵，1024 个词就是 1,048,576 个数，所以长上下文很贵（生产代码用 SDPA 的融合 kernel）。「不同的头关注不同的关系」是设计的动机；拿 ch05 加载的 GPT-2 small 验证过，确实有专门化的头（前一个 token 头、归纳头），但多数头单独去掉影响很小，也没有干净的单一角色（步骤 6 补充）。
 
 **不报错但结果错的坑**：softmax 的 `dim` 写成 0；归一化时忘了 `keepdim=True`；掩码用 `diagonal=0`（第 1 行全是 `-inf`，得到 `nan`）；合并头时漏掉 `transpose` 直接 `view`。
 
@@ -181,7 +181,7 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 
 **步骤 6 · 多头注意力**
 
-- 多头 = 并行做 `num_heads` 遍注意力，每个头在 `head_dim = d_out / num_heads` 维里各算各的，输出拼起来。「不同的头关注不同的关系」是动机，不是保证；我们没有训练，没验证过。
+- 多头 = 并行做 `num_heads` 遍注意力，每个头在 `head_dim = d_out / num_heads` 维里各算各的，输出拼起来。「不同的头关注不同的关系」是动机，不是保证；训练好的 GPT-2 small 里确实有专门化的头，也有大量冗余，见下面的「步骤 6 补充」。
 - 并排版：`nn.ModuleList` 放 `num_heads` 个 `CausalAttention`，`torch.cat` 拼接，直观但是 `for` 循环。只有放进 `ModuleList` 的模块才会被登记，普通 Python 列表不会（和忘了 `nn.Parameter` 同类）。
 - 拆头版：一组大权重 `(d_out, d_in)`，按行切块就是各头的权重（把并排版的权重沿行摞进去、`out_proj` 设成恒等，输出完全一致）。形状：`(b, n, d_out)` → `view` → `(b, n, h, head_dim)` → `transpose(1, 2)` → `(b, h, n, head_dim)` → 分数 `(b, h, n, n)` → `(b, h, n, head_dim)` → `transpose` + `view` → `(b, n, d_out)`。缩放用 `head_dim`，不是 `d_out`。
 - 拆头 = 把最后一维按连续的块切成 `num_heads` 份，头 `h` 拿通道 `[h·head_dim, (h+1)·head_dim)`。`transpose(1, 2)` 把头换到批量维，`@` 才会对每个头各算一遍。
@@ -191,6 +191,42 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 - GPT-2：small 是 768 维 12 头，XL 是 1600 维 25 头，`head_dim` 都是 64。ch04 的 Transformer block 直接用这个类。
 - 和 GPT-2 权重的关系：切头的方式一样（每个头拿连续的 `head_dim` 个通道），但 HF 的 GPT-2 把 Q / K / V 融合成一个 `c_attn`，形状是 `(in, out)`（`(768, 2304)`），和 `nn.Linear` 的 `(out, in)` 相反；加载（ch05）时要先拆成三份再转置。
 - 速度：CPU 上拆头版和并排版在同一量级，不能当作「快很多」的证据（测到过拆头版快 9% ~ 42%，也测到过慢 13%）。拆头版的价值在于一次批量矩阵乘法、能交给 SDPA 这样的融合 kernel、权重布局和 `nn.MultiheadAttention` 一致。
+
+**步骤 6 补充 · 多头的现代认识**
+
+书里只讲了多头怎么实现。这里补上「为什么要多头、分工从哪来、要几个头」：结论来自文献（本节末尾），本仓库用 ch05 加载的 GPT-2 small 做验证（[scripts/attention_heads_probe.py](../scripts/attention_heads_probe.py)，CPU 约 70 秒，数字见实验记录）。验证用均值消融（mean ablation）：把一个头在 `out_proj` 之前的 64 个通道换成它的平均值，看损失怎么变。
+
+- **为什么需要**：softmax 每行和为 1，一个头对每个位置只能给出一种分布，结果是加权平均。一个词往往同时要好几种信息（前一个词、主语、配对的括号、前面出现过的同名词），单头只能把权重分摊，再把几种信息搅成一个平均向量。多头让每层每个位置有 h 次独立的「读取」，每次都可以很集中地只看一处，写进各自的子空间。原始 Transformer 的消融：总维度不变时，1 个头比最好的设置低 0.9 BLEU，头太多（每头 16 维）也会变差。
+- **每个头是独立、可相加的部件**：拼接再过 `out_proj`，等价于每个头的输出各乘 `out_proj` 里属于自己的那一块，再相加。可解释性研究因此把每个头看成「从残差流读、往残差流写」的独立部件，内部又分两半：QK 决定看哪里，OV 决定搬什么。
+- **分工从哪来**：没有人分配。所有头结构相同，区别只在随机初始化：起点不同 → 梯度不同 → 越走越远，叫对称性破缺（symmetry breaking）。初始化完全相同的头，梯度也完全相同，会永远一样（和 MLP 的神经元必须随机初始化同理）。推动分化的只有「预测下一个 token」这一个损失，是训练中自发涌现（emergence）的，不是设计的。
+- **真实模型里确认过的几类头**：
+  - 前一个 token 头 + 归纳头（induction head）：两者配合实现「[A][B] … [A] → [B]」的上下文照抄，在训练早期突然成形，同时上下文学习（in-context learning）能力跃升。**本仓库验证**：GPT-2 small 的 4.11 头几乎只看前一个 token（权重 0.99）；5.5、7.10、6.9、5.1、7.2 是归纳头（0.85 ~ 0.94），和 IOI 论文报告的 GPT-2 small 的头（前一个 token 头 4.11、2.2，归纳头 5.5、6.9）对得上。均值消融这 5 个归纳头，重复序列第二遍（本可以照抄）的损失从 0.196 升到 5.26；随机消融 5 个头只到 0.204。
+  - 检索头（retrieval head）：长上下文里负责「大海捞针」，占全部头的不到 5%。
+  - 位置头、句法头；GPT-2 small 的 IOI 回路里的重复 token 头、名字搬运头。
+  - 「空转」的头：注意力压在第一个 token 上，叫注意力汇聚（attention sink）。softmax 必须和为 1，没事可做的头只能把权重停在一个无害的位置。**本仓库验证**：随机序列上 62 / 144 个头把一半以上的权重放在第一个 token，第 0 层平均 0.05，第 8 层 0.65。2025 年起的模型开始专门处理这个问题：Qwen3-Next 用门控注意力（gated attention），gpt-oss 给每个头加可学习的 sink，让头有「不输出」的选项。
+- **边界**：多数头没有干净的单一角色，一个头常常一身多职（多义，polysemantic）；注意力图只说明「看了哪里」，不说明「搬了什么」。作用还看任务：上面 5 个归纳头在 the-verdict 上单独消融，损失变化都在 ±0.15% 以内。
+- **冗余很普遍，但不等于多头没用**：剪枝（pruning）研究发现推理时能剪掉大量头，不少层剪到只剩 1 个头，损失也增加不多。但单独可删不等于一起可删，冗余的头互相兜底。**本仓库验证**：the-verdict 上 138 / 144 个头单独均值消融，损失变化都 < 0.5%；把单独影响最小的 108 个一起去掉，损失 3.895 → 4.919（随机 108 个是 5.148）。只有 2 个头单独影响 > 2%：0.1（+0.52）和 0.3（+0.11）。
+- **训练和推理都要多头**：权重是按头训练的，推理必须同样算；训练完也不能把多个头合并成一个，因为每个头各做一次 softmax，是非线性的，h 张注意力图没法用 1 张代替（能合并的只有线性部分，比如每个头的 W_V 和 `out_proj` 里对应的那一块）。训练后减头都要再训练：结构化剪枝 + 蒸馏（distillation），如 NVIDIA 的 Minitron 把注意力头和 MLP 神经元一起剪；或者把多头模型的 K/V 头按组取平均，再用约原预训练 5% 的算力接着训，改造成 GQA（uptraining）。
+- **业界的取舍：保留 Q 头，在 K/V 上省**：多查询注意力（multi-query attention, MQA，所有 Q 头共享 1 组 K/V）→ 分组查询注意力（grouped-query attention, GQA，Llama 3 全系、Qwen 等）→ 多头潜在注意力（multi-head latent attention, MLA，DeepSeek-V2 / V3，把 K/V 压成低秩的潜在向量）。动机是 KV cache：多种「查法」值得保留，被查的「资料库」在头之间高度重复（见 [注意力动画](../visualizations/attention-why.html) 第 6 幕第 6 步）。主流大模型仍然都是多头，没有回到单头。
+- **要几个头：先定 `head_dim`，头数跟着宽度走**。`head_dim` 太小，每个头的 `q·k` 是秩不超过 `head_dim` 的双线性函数，能表达的注意力模式有限（低秩瓶颈，low-rank bottleneck）；太大则头少，又回到「只能取一种平均」；FlashAttention 一类 kernel 也针对 64 / 128 / 256 优化。实际配置（GPT-2 是本仓库加载的配置，最后两行读的是本机 oMLX 上模型的 `config.json`，其余是公开配置）：
+
+| 模型 | 宽度 | Q 头 | KV 头 | `head_dim` | Q 总维度 |
+| --- | --- | --- | --- | --- | --- |
+| GPT-2 small | 768 | 12 | 12 | 64 | 768 |
+| GPT-2 XL | 1600 | 25 | 25 | 64 | 1600 |
+| GPT-3 175B | 12288 | 96 | 96 | 128 | 12288 |
+| Llama 3 8B | 4096 | 32 | 8 | 128 | 4096 |
+| Llama 3 70B | 8192 | 64 | 8 | 128 | 8192 |
+| Inkling-2-Mini | 2304 | 24 | 8 | 128 | **3072** |
+| Qwen4-35B-A3B | 2048 | 16 | 2 | 256 | **4096** |
+
+- 从表里看：
+  - `head_dim` 基本固定：早期 64，现在主流 128，也有 256，不会每个模型单独调。
+  - 头数 × `head_dim` 不一定等于宽度：最后两行的 `q_proj` 先把维度升上去，`o_proj` 再降回宽度。书里要求 `d_out` 能被 `num_heads` 整除（`src/llm_lab/ch03.py` 沿用），是 GPT-2 一代的惯例，不是硬性规定。
+  - KV 头很少：Llama 3 全系是 8 个，一是 KV cache 的内存预算，二是 8 卡张量并行（tensor parallelism）时每张卡正好放一组 K/V。
+  - Qwen4-35B-A3B 的 40 层里只有 10 层是 softmax 注意力，其余 30 层是线性注意力（linear attention），也是多头的（16 个 key 头、32 个 value 头）；配置里有 `output_gate_type: sigmoid`，即注意力输出加门控。
+- **这个超参数不敏感**：缩放定律（scaling laws）研究发现，参数量固定时，层数、宽度、每个头的维度这些「形状」参数在很宽的范围内对损失影响都很小。自己从零训：`head_dim` 取 64，头数 = 宽度 ÷ 64（384 维 → 6 头，nanoGPT 的莎士比亚字符级配置就是 6 层 6 头 384 维；768 维 → 12 头）；在乎推理速度或长上下文就加 GQA，KV 头取 Q 头的 1/4 ~ 1/8。用现成模型则不能改头数，除非重新训练。
+- 延伸阅读（按标题搜）：Vaswani et al. 2017 *Attention Is All You Need*（3.2.2 节和表 3 的消融）；Elhage et al. 2021 *A Mathematical Framework for Transformer Circuits*（每个头是独立部件、QK / OV）；Olsson et al. 2022 *In-context Learning and Induction Heads*；Wang et al. 2022 *Interpretability in the Wild*（GPT-2 small 的 IOI 回路）；Wu et al. 2024 *Retrieval Head Mechanistically Explains Long-Context Factuality*；Xiao et al. 2023 *Efficient Streaming Language Models with Attention Sinks*；Michel et al. 2019 *Are Sixteen Heads Really Better than One?*；Voita et al. 2019 *Analyzing Multi-Head Self-Attention*；Bhojanapalli et al. 2020 *Low-Rank Bottleneck in Multi-head Attention Models*；Kaplan et al. 2020 *Scaling Laws for Neural Language Models*；Shazeer 2019（MQA）；Ainslie et al. 2023（GQA）；DeepSeek-V2 技术报告（MLA）。
 
 **沉淀到 `src/llm_lab/ch03.py`**
 
@@ -232,6 +268,8 @@ ch03 的代码**几乎不依赖 ch02**。官方 notebook 从一个手写的 6×3
 | 2026-11-30 | 步骤 6：对照 `nn.MultiheadAttention` 与 SDPA 的 4 维输入 | `in_proj_weight` 形状 `(12, 4)`；两者与手写 `MultiHeadAttention` 的输出均一致（`atol=1e-6`） |
 | 2026-11-30 | 步骤 6：多头之后的因果性 | 只改最后一个词，前 5 个位置变化 0.000000，最后一个位置 0.257128 |
 | 2026-11-30 | 步骤 6：GPT-2 规模 | small（768 维、12 头）与 XL（1600 维、25 头）的 `head_dim` 都是 64；单层注意力参数 2,360,064 / 10,241,600；small 的分数矩阵 12 × 1024 × 1024 = 12,582,912 个数 |
+| 2026-12-06 | 步骤 6 补充：GPT-2 small（OpenAI 权重）的 144 个头，8 条 50 个随机 token 原样重复两遍（`scripts/attention_heads_probe.py`，CPU） | 每个位置的平均损失：第一遍 12.302，第二遍 0.196（能照抄）。前一个 token 头：4.11（0.99）、3.7（0.54）、6.8（0.51）、2.2（0.49）；归纳头：5.5（0.94）、7.10（0.92）、6.9（0.92）、5.1（0.91）、7.2（0.85）。62 / 144 个头放在第一个 token 上的平均权重 > 0.5，各层平均从第 0 层 0.05 升到第 8 层 0.65。均值消融这 5 个归纳头：第二遍损失 0.196 → 5.258；随机 5 个头：0.204 |
+| 2026-12-06 | 步骤 6 补充：同一模型，the-verdict 前 1028 个 token（4 段 × 257），均值消融 | 基线损失 3.8947；逐个消融：138 / 144 个头变化 < 0.5%，> 2% 的只有 0.1（+0.52）、0.3（+0.11）；上面 5 个归纳头 +0.14% / −0.04% / +0.04% / +0.07% / −0.03%，4.11 +0.21%。同时消融单独影响最小的 36 / 72 / 108 个头：3.873 / 4.135 / 4.919；随机同样多：4.176 / 4.440 / 5.148 |
 | 2026-11-30 | 步骤 6：并排版 vs 拆头版耗时（CPU，中位数） | `batch=4, n=256, d=768, 12 头`：6.15 ms vs 5.60 ms；`batch=2, n=128, d=256, 8 头`：0.71 ms vs 0.41 ms。同一量级，随机器和运行而变，不是「快很多」的证据 |
 | 2026-11-30 | 沉淀：`tests/test_ch03.py` 对照 PyTorch 内置 | 26 个测试全部通过（含原有 5 个环境测试，共 31 个）；`ruff check` 与 `ruff format --check` 无问题 |
 | 2026-11-30 | 沉淀：对 `ch03.py` 做 10 种变异，看测试能不能抓到 | 第一轮抓到 9 / 10，漏掉「`MultiHeadAttentionWrapper` 用普通 list 代替 `nn.ModuleList`」；补一个检查参数登记的测试后，10 / 10 全部抓到 |

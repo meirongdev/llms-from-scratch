@@ -223,7 +223,7 @@ flowchart TB
 | 简化自注意力（self-attention）：点积（dot product）、softmax、加权和（weighted sum） | ch03 · 1、2 | — | ✅ | |
 | Q / K / V（query / key / value）、缩放点积（scaled dot-product） | ch03 · 3、4 | `ch03.SelfAttention` | ✅ | 权重（参数）≠ Q / K / V 本身（激活值）：KV cache 存的是后者；ch05 从 `c_attn` 拆出三个权重 |
 | 因果掩码（causal mask）+ dropout | ch03 · 5 | `ch03.CausalAttention` | ✅ | ch04 自回归生成：每个位置只看前文 |
-| 多头注意力（multi-head attention） | ch03 · 6 | `ch03.MultiHeadAttention` | ✅ | bonus：FlashAttention（`scaled_dot_product_attention`） |
+| 多头注意力（multi-head attention） | ch03 · 6 | `ch03.MultiHeadAttention` | ✅ | bonus：FlashAttention（`scaled_dot_product_attention`）；为什么多头、分工与冗余、头数怎么选、GQA / MLA 见 ch03 步骤 6 补充（GPT-2 small 实测：前一个 token 头、归纳头） |
 
 ### ch04 · GPT 模型
 

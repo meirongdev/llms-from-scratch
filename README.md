@@ -51,6 +51,7 @@ tests/                           测试：拿自己的实现和 PyTorch/HF 的�
 visualizations/                  动画讲解（浏览器直接打开）：llm-journey.html 全书全景，attention-why.html 注意力
 scripts/check_env.py             环境自检
 scripts/llm_journey_numbers.py   给全景动画取数（GPT-2 对 Every effort moves you 的预测）
+scripts/attention_heads_probe.py GPT-2 small 的 144 个头：注意力模式 + 均值消融（ch03 步骤 6 补充的数字）
 data/                            数据集（不进 git）
 models/                          GPT-2 权重和训练出来的 checkpoint（不进 git）
 ```
