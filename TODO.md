@@ -2,7 +2,7 @@
 
 跟踪这个仓库里还没做的事。完成一项就打勾，后面写上提交号；想到新的，加到对应的分组里。知识点的全貌见 [KNOWLEDGE_MAP.md](KNOWLEDGE_MAP.md)。
 
-最后更新：2026-12-03
+最后更新：2026-12-06
 
 ## 进行中：附录 E · 用 LoRA 做参数高效微调
 
@@ -49,12 +49,14 @@
 
 按兴趣挑。每一项都链接到官方仓库的目录；「和本仓库的关系」说明它接着哪一步。
 
+这张表是按「官方有什么」列的，不等于按本仓库的目标（理解训练、理清概念）排的。按那个目标筛，下面这些大多是**推理侧**的：KV cache、GQA、MLA、跨层 KV 共享，省的是显存和 cache，训练时用不上。**训练侧**的只有 RoPE（位置信息进 Q / K，训练长度和推理长度可以解耦，见 ch05 的 `07_gpt_to_llama`）、SWA（窗口宽度是训练超参），以及 `10_llm-training-speed`——SDPA 不必物化 `(b, h, n, n)` 的分数矩阵，显存不再随词数平方增长，直接决定训练时能开多长的序列、多大的 batch。
+
 | 章 | bonus | 内容 | 和本仓库的关系 |
 | --- | --- | --- | --- |
 | ch02 | [05_bpe-from-scratch](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch02/05_bpe-from-scratch) | 从零实现 BPE 分词器 | ch02 步骤 4 只用了 `tiktoken`；自己实现一遍再和它对照 |
 | ch03 | [02_bonus_efficient-multihead-attention](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch03/02_bonus_efficient-multihead-attention) | 多头注意力的各种实现，包括 `scaled_dot_product_attention`（FlashAttention） | `llm_lab.ch03` 是手写的；可以在 MPS 上比速度 |
 | ch04 | [03_kv-cache](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/03_kv-cache) | 生成时缓存 K、V，不重复计算 | `generate_text_simple` 每生成一个 token 都把整段重算一遍 |
-| ch04 | [04_gqa](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/04_gqa)、[05_mla](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/05_mla)、[06_swa](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/06_swa)、[07_moe](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/07_moe) | 现代架构里的注意力和前馈网络变体 | 在 ch04 的 `GPTModel` 上逐个替换 |
+| ch04 | [04_gqa](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/04_gqa)、[05_mla](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/05_mla)、[06_swa](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/06_swa)、[07_moe](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/07_moe)、[08_deltanet](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/08_deltanet)、[09_dsa](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/09_dsa)、[10_kv-sharing](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch04/10_kv-sharing) | 现代架构里的注意力、线性注意力和前馈网络变体（上游 README 里是一个 `## Attention Alternatives` 分组） | 在 ch04 的 `GPTModel` 上逐个替换 |
 | ch05 | [03_bonus_pretraining_on_gutenberg](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/03_bonus_pretraining_on_gutenberg) | 在更大的数据上预训练 | ch05、附录 D 的数据太小，几个 epoch 就背下了训练集；配合附录 D 的 checkpoint |
 | ch05 | [10_llm-training-speed](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/10_llm-training-speed) | 训练提速的一系列改动 | 接着附录 A 步骤 6（`autocast`、`torch.compile`） |
 | ch05 | [18_muon](https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/18_muon) | Muon 优化器 | 和附录 D 用的 AdamW 对比 |
