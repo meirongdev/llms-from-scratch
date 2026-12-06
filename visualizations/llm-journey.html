@@ -1777,7 +1777,7 @@ const SCENES = [
       },
       {
         ms: 12000,
-        text: "生成（generation）是一个循环：把序列喂进模型，取最后一个位置的 logits，选分数最大的 token（贪心解码，greedy decoding），接到末尾，再喂进去——这叫自回归（autoregressive）。随机参数的模型从 <span class='num'>Hello, I am</span> 出发，6 步得到 <span class='num'>Hello, I am Featureiman Byeswickattribute argue</span>：每步选中的 token 概率只有 1.39e-4 ~ 2.80e-4，比均匀分布只高 7 ~ 14 倍。<b>模型会用了，还不会说话：参数需要训练。</b>",
+        text: "生成（generation）是一个循环：把序列喂进模型，取最后一个位置的 logits，选分数最大的 token（贪心解码，greedy decoding），接到末尾，再喂进去——这叫自回归（autoregressive）。随机参数的模型从 <span class='num'>Hello, I am</span> 出发，6 步得到 <span class='num'>Hello, I am Featureiman Byeswickattribute argue</span>：每步选中的 token 概率只有 1.39e-4 ~ 2.80e-4，比均匀分布只高 7 ~ 14 倍。每一步都把整段重新喂一遍，其实前文的 K、V 没变，存起来就不用重算，这就是 KV cache（<a href='attention-why.html#5-7' style='color:#8fb8e8'>注意力动画第 5 幕第 7 步</a>）。<b>模型会用了，还不会说话：参数需要训练。</b>",
         draw(g) {
           const lg = group(g, "", 0);
           boxC(lg, 60, 40, 170, 50, "当前序列", "(1, n)", "");
@@ -1800,7 +1800,8 @@ const SCENES = [
           midCaption(g, 350, "均匀分布是 1.99e−5：随机参数下每个 token 都差不多，接出来的是乱码", "bad");
           midCaption(g, 384, "argmax(softmax(x)) = argmax(x)：贪心解码其实不用算 softmax", "dim");
           midCaption(g, 412, "上下文超过 1024 个 token：位置表越界，IndexError", "dim");
-          midCaption(g, 466, "模型会用了，还不会说话：参数需要训练（ch05）", "hot");
+          midCaption(g, 440, "每步整段重算；前文的 K、V 其实没变，KV cache 把它们存起来（本仓库还没做）", "dim");
+          midCaption(g, 470, "模型会用了，还不会说话：参数需要训练（ch05）", "hot");
         },
       },
     ],

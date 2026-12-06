@@ -1632,6 +1632,136 @@ const SCENES = [
           midCaption(g, 466, "掩码保证它们互不偷看，所以一次前向就训完整个窗口的 L 个任务", "good");
         },
       },
+      {
+        ms: 12600,
+        text: "<b>推理（inference）时的回报：键值缓存（KV cache）</b>。生成时每一步只用<b>最后一个位置</b>的输出（<span class='num'>logits[:, −1, :]</span>）预测下一个词。第 1 层的 k、v 只取决于词自己；因果性又保证每层位置 i 的输出只看前 i 个词，所以下一层位置 i 的 k、v 也不变。一层层推上去，<b>前文的 K、V 永远不变</b>，算一次存起来就行，每步只给新词算一行。这里的 K、V 就是决策 ① 里 W_key、W_value 的输出，<b>和 KV cache 的 K、V 是同一个东西</b>。",
+        draw(g, ui) {
+          const MX = 170, MY = 110, CELL = 46, LAST = DATA.words.length - 1;
+          // 有 cache 时：前 5 行这一步不用算，未来的格子本来就遮着
+          const cacheMask = DATA.words.map((_, i) => DATA.words.map((_, j) => i < LAST || j > i));
+          const matWrap = el("g", {}, g);
+          const sideWrap = el("g", {}, g);
+
+          const panel = {
+            0: [
+              ["generate_text_simple 的每一步：", "hot"],
+              ["把 6 个词整段重新送进模型", ""],
+              ["每层都算 6 行 q、k、v，得到 6 行输出", ""],
+              ["只用最后一行 → logits[:, −1, :]", "good"],
+              ["前 5 行上一步就算过，结果一模一样", "bad"],
+              ["下一步还要再整段算一遍", "bad"],
+            ],
+            1: [
+              ["有 KV cache 的每一步：", "hot"],
+              ["只把新词 step 送进模型", ""],
+              ["每层只算 1 行：q₆、k₆、v₆", ""],
+              ["k₁…k₅、v₁…v₅ 从 cache 里取", "good"],
+              ["算完把 k₆、v₆ 追加进 cache", ""],
+              ["最后一行的权重和整段重算一模一样", "good"],
+            ],
+          };
+          const panelY = [128, 158, 186, 214, 254, 282];
+
+          midCaption(g, 446, "第 1 层的 k、v 只看词自己 + 因果性 → 每层前文的 k、v 都不变 → 能缓存", "hot");
+          midCaption(g, 478, "tests/test_ch03.py 的「短序列 = 长序列的前缀」测的就是这个前提", "good");
+
+          ui.label("生成第 7 个词时：");
+          const btns = [];
+          let ro = null;
+          let touched = false;
+
+          function setMode(mode) {
+            const cached = mode === 1;
+            matWrap.innerHTML = "";
+            sideWrap.innerHTML = "";
+            matrix(matWrap, {
+              x: MX, y: MY, cell: CELL, values: DATA.causalWeights, range: [0, 1],
+              mask: cached ? cacheMask : CAUSAL, maskText: "", digits: 2, rowBox: LAST,
+              title: cached ? "有 cache：只给新词 step 算一行" : "无 cache：6 个词整段重算",
+            });
+            text(sideWrap, MX - 10, MY - 6, "q＼k", "axis-label", END);
+
+            // 每行右边：这一行这一步要不要算
+            DATA.words.forEach((_, i) => {
+              const isLast = i === LAST;
+              const s = isLast ? "→ 预测第 7 个词" : cached ? "不用算" : "重算，用不上";
+              caption(sideWrap, MX + 6 * CELL + 12, MY + i * CELL + CELL / 2 + 5, s,
+                isLast ? "good" : cached ? "" : "bad");
+            });
+
+            // 每列下面：这一列的 k、v 从哪来
+            const chipY = MY + 6 * CELL + 10;
+            text(sideWrap, MX - 10, chipY + 16, "k、v", "axis-label", END);
+            DATA.words.forEach((_, j) => {
+              const kind = !cached ? "bad" : j === LAST ? "hot" : "good";
+              const label = kind === "bad" ? "重算" : kind === "hot" ? "新算" : "缓存";
+              const color = { bad: "var(--bad)", hot: "var(--accent)", good: "var(--good)" }[kind];
+              el("rect", {
+                x: MX + j * CELL, y: chipY, width: CELL - 3, height: 22, rx: 5,
+                class: "tok-pill", style: `stroke: ${color}; stroke-width: 1.4`,
+              }, sideWrap);
+              text(sideWrap, MX + j * CELL + (CELL - 3) / 2, chipY + 16, label, "caption " + kind, MID);
+            });
+
+            panel[mode].forEach(([s, cls], k) => caption(sideWrap, 590, panelY[k], s, cls));
+            ro.textContent = cached ? "这一步每层算 1 行 q、k、v" : "这一步每层算 6 行 q、k、v";
+            btns.forEach((b, bi) => b.classList.toggle("active", bi === mode));
+          }
+
+          btns.push(ui.button("无 cache（整段重算）", () => { touched = true; setMode(0); }, true));
+          btns.push(ui.button("有 KV cache", () => { touched = true; setMode(1); }, false));
+          ro = ui.readout("");
+          setMode(0);
+          // 自动播放时先看整段重算，过一半换成有 cache；点过按钮、暂停了或已经离开这一步就不动
+          setTimeout(() => { if (!touched && playing && matWrap.isConnected) setMode(1); }, 5600);
+        },
+      },
+      {
+        ms: 11400,
+        text: "<b>为什么只存 K、V，不存 Q？</b>看最后一个位置的输出：<span class='num'>softmax(q₆ · Kᵀ / √d_k) · V</span>。它只要<b>新词的 q₆</b>，却要<b>全部的 K 和 V</b>。旧词的 q 只用来算旧词自己的输出，那些输出已经用不上了。回到决策 ① 的说法：Q 是「要查什么」，K / V 是被查的资料库，每步只有新词在查，资料库得包含全部历史。训练时一次前向算完所有位置（本幕第 6 步），用不着 cache。",
+        draw(g) {
+          formula(group(g, "", 0), 500, 62, "out₆ = softmax( q₆ · [k₁ … k₆]ᵀ / √d_k ) · [v₁ … v₆]");
+
+          const SUB = ["₁", "₂", "₃", "₄", "₅", "₆"];
+          const X0 = 150, W = 50, GAP = 8;
+          const rows = [
+            { lab: "q", note: "只用新词的 q₆：旧词的 q 只用来算旧词自己的输出", cls: "" },
+            { lab: "k", note: "新词要和每个词比一比：全部要用", cls: "good" },
+            { lab: "v", note: "按权重把每个词的内容加起来：全部要用", cls: "good" },
+          ];
+          rows.forEach((r, ri) => {
+            const y = 98 + ri * 52;
+            const lg = group(g, "", ri + 1);
+            for (let j = 0; j < 6; j++) {
+              const kind = j === 5 ? "hot" : ri === 0 ? "dim" : "cache";
+              const x = X0 + j * (W + GAP);
+              el("rect", {
+                x, y, width: W, height: 32, rx: 7,
+                class: "tok-pill" + (kind === "cache" ? "" : " " + kind),
+                style: kind === "cache" ? "stroke: var(--good); stroke-width: 1.6" : "",
+              }, lg);
+              text(lg, x + W / 2, y + 21, r.lab + SUB[j], "tok-label" + (kind === "cache" ? "" : " " + kind), MID);
+            }
+            caption(lg, 520, y + 21, r.note, r.cls);
+          });
+
+          // 图例：三种格子分别是什么
+          const lgd = group(g, "", 4);
+          [
+            [150, "tok-pill hot", "", "这一步新算"],
+            [300, "tok-pill", "stroke: var(--good); stroke-width: 1.6", "从 cache 取"],
+            [450, "tok-pill dim", "", "用不上，不存"],
+          ].forEach(([x, cls, style, s]) => {
+            el("rect", { x, y: 266, width: 16, height: 16, rx: 4, class: cls, style }, lgd);
+            text(lgd, x + 24, 279, s, "vbar-tick");
+          });
+
+          midCaption(g, 330, "Q 是「要查什么」，K / V 是被查的资料库：每步只有新词在查，资料库要包含全部历史", "hot");
+          midCaption(g, 370, "不加掩码（本幕第 2 步）：新词会改动前面每个位置的输出，下一层的 k、v 跟着变，cache 就作废了", "bad");
+          midCaption(g, 410, "存的是投影、拆头之后的 keys / values，不是原始的 x；用 RoPE 的模型（Llama、Qwen）存旋转后的 k", "good");
+          midCaption(g, 466, "本仓库还没实现 KV cache（bonus：ch04/03_kv-cache），这两步是推导，不是实测");
+        },
+      },
     ],
   },
 
@@ -1760,6 +1890,46 @@ const SCENES = [
           caption(rg, 520, 372, "GPT-2 small 一层 12 个头：");
           text(rg, 520, 398, "12 × 1024² = 12,582,912 个数", "vbar-label");
           midCaption(g, 478, "生产代码用 SDPA 的融合 kernel，不必完整存下这张矩阵", "good");
+        },
+      },
+      {
+        ms: 11400,
+        text: "<b>推理时的另一笔账：KV cache 的大小</b>。层与层的 W_key / W_value 不同，输入也不同，所以 KV cache <b>每层、每个头各存一份</b> K 和 V。GPT-2 small 存满 1024 个词：12 层 × 2 × 768 维（12 头 × 64）× 1024 × 4 字节（fp32）= <b>75,497,472 字节，约 75.5 MB</b>，这还只是一条序列，随词数线性增长。所以后来的模型用分组查询注意力（grouped-query attention, GQA）：几个 Q 头共享一组 K / V。Llama 3 8B 是 32 个 Q 头配 8 组 K / V，cache 只有多头版的 1/4。",
+        draw(g) {
+          cardRow(g, {
+            y: 40, h: 90,
+            items: [
+              { top: "层数", value: "12", sub: "每层各一份" },
+              { top: "K + V", value: "× 2", sub: "两样都存" },
+              { top: "维度", value: "× 768", sub: "12 头 × 64" },
+              { top: "词数", value: "× 1024", sub: "存满上下文" },
+              { top: "fp32", value: "× 4 字节", sub: "每个数" },
+              { top: "一条序列", value: "≈ 75.5 MB", sub: "75,497,472 字节", hot: true },
+            ],
+          });
+
+          // 8 个 Q 头连到各自的 K/V 头：多头是一对一，GQA 是 4 对 1
+          function headDiagram(x0, kvCount, delay, title, cls) {
+            const lg = group(g, "", delay);
+            const S = 26, STEP = 36, qY = 190, kvY = 270, per = 8 / kvCount;
+            text(lg, x0 - 12, qY + 18, "Q 头", "axis-label", END);
+            text(lg, x0 - 12, kvY + 18, "K/V", "axis-label", END);
+            // 每组 K/V 放在它那几个 Q 头的正中间
+            const kvX = Array.from({ length: kvCount }, (_, k) => x0 + (k * per + (per - 1) / 2) * STEP + S / 2);
+            for (let q = 0; q < 8; q++) {
+              const cx = x0 + q * STEP + S / 2;
+              el("path", { d: `M ${cx} ${qY + S} L ${kvX[Math.floor(q / per)]} ${kvY}`, class: "link faint", "stroke-width": 1.5 }, lg);
+              el("rect", { x: cx - S / 2, y: qY, width: S, height: S, rx: 4, fill: "#f2a65a" }, lg);
+            }
+            kvX.forEach((cx) => el("rect", { x: cx - S / 2, y: kvY, width: S, height: S, rx: 4, fill: "#62c48b" }, lg));
+            text(lg, x0 + (7 * STEP + S) / 2, kvY + S + 30, title, "caption " + cls, MID);
+          }
+          headDiagram(131, 8, 7, "多头（MHA）：8 个 Q 头配 8 组 K / V", "");
+          headDiagram(591, 2, 8, "GQA：每 4 个 Q 头共享 1 组 → cache ÷ 4", "good");
+
+          midCaption(g, 384, "Llama 3 8B：32 个 Q 头配 8 组 K / V，KV cache 只有多头版的 1/4", "hot");
+          midCaption(g, 424, "推理时上一步的 n × n 分数矩阵算完就能扔；KV cache 却要在整个生成过程中一直留着");
+          midCaption(g, 470, "这一步的数是按公式算的，不是实测；本仓库还没实现 KV cache");
         },
       },
     ],
